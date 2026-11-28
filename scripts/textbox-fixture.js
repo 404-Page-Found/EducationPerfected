@@ -71,7 +71,7 @@ function installInputBoxFixture(config) {
             visual.appendChild(input);
         }
         group.append(visual);
-        const metadataInstance = structuredClone(def);
+        const metadataInstance = JSON.parse(JSON.stringify(def));
         const state = { metadataInstance, answerOptions: [item.answer], optionsInjector: def.Options.map(injectorFrom), variableOptions: [{ Code: 'synthetic-case', Value: 'true' }], injectedInitialText: '', userAnswer: '', isUserAnswerSet: false };
         const component = { id: item.id, componentState: state, visualElement: visual, textBox: input, renderingParameters: { mode: 1 }, marked: 1 };
         base[item.id] = [component];
