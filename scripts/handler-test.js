@@ -1141,6 +1141,78 @@ async function testRealLoopQuietRejection(page, output) {
     check(`real loop: quiet rejection bounded at ${submissions.length} submission(s), each carrying the answer`);
 }
 
+async function runUnitPhase(page, origin) {
+    await testChoiceFlow(page, origin);
+    testChoiceRefusals();
+    await testChoiceMetadataVariants(page, origin);
+    await testOptionReorder(page, origin);
+    await testSemiAutoControl(page, origin);
+    await testAutoMarkingGate(page, origin);
+    await testUnsupportedChoice(page, origin);
+    await testAudioDetection(page, origin);
+    await testAudioGateSignals(page, origin);
+    await testDetectorRegressions(page, origin);
+    await testNormalizedChoice(page, origin);
+    await testUnkeyedChoiceTransition(page, origin);
+    await testControlAssociation(page, origin);
+    await testLiveShapedWrongChoice(page, origin);
+    await testSubmitReadiness(page, origin);
+}
+
+async function runIntegrationPhase(program, origin) {
+    await testPracticeContexts(program.page, origin);
+    await testClassicFinalGuards();
+    await testContextWaits(program.page, origin);
+    await testRealLoopAsyncLesson(program.page, program.output);
+    await program.page.goto(origin + '/lesson-multi', { waitUntil: 'domcontentloaded' });
+    assert.deepEqual(await program.page.evaluate(() => [multiFixture.state.selectedOptions === undefined, multiFixture.selectionWrites]), [true, 0]);
+    await program.page.evaluate(() => { window.multiFixture.completeOnSubmit = true; window.startAnswer(); });
+    await program.page.waitForFunction(() => window.multiFixture?.submits === 1, { timeout: 8000 }).catch(e => { throw new Error(e.message + '\n' + program.output()); });
+    await program.page.waitForFunction(async () => !(await window.epTestState()).running, { timeout: 8000 });
+    assert.deepEqual(await program.page.evaluate(() => ({clicks: multiFixture.clicks.sort(), submits: multiFixture.submits})), {clicks:[0,2],submits:1});
+    check('real loop: untouched undefined multi-select state, exact set clicked, verified and submitted once on source-derived local fixture');
+    await program.page.goto(origin + '/lesson-gaps', { waitUntil: 'domcontentloaded' });
+    await program.page.evaluate(() => { window.gapsFixture.complete = true; window.startAnswer(); });
+    await program.page.waitForFunction(() => window.gapsFixture?.submits === 1, { timeout: 8000 }).catch(e => { throw new Error(e.message + '\n' + program.output()); });
+    await program.page.waitForFunction(async () => !(await window.epTestState()).running, { timeout: 8000 });
+    assert.deepEqual(await program.page.evaluate(() => [gapsFixture.inputs, gapsFixture.submits]), [[{index:2,trusted:true},{index:1,trusted:true}],1]);
+    check('real loop: drag-and-drop gaps use exact DOM-order trusted inputs and submit once on source-derived fixture');
+    await program.page.goto(origin + '/lesson-gaps', { waitUntil: 'domcontentloaded' });
+    const beforeUnproven = program.output().length;
+    await program.page.evaluate(() => { window.gapsFixture.continueOnly = true; window.startAnswer(); });
+    await program.page.waitForFunction(() => window.gapsFixture?.submits === 1, { timeout: 8000 }).catch(e => { throw new Error(e.message + '\n' + program.output()); });
+    await program.page.waitForFunction(async () => !(await window.epTestState()).running, { timeout: 8000 });
+    const outputDeadline = Date.now() + 8000;
+    while (!program.output().slice(beforeUnproven).includes('without proof of task completion') && Date.now() < outputDeadline) {
+        await new Promise(r => setTimeout(r, 20));
+    }
+    assert.ok(program.output().slice(beforeUnproven).includes('without proof of task completion'), program.output().slice(beforeUnproven));
+    assert.ok(!program.output().slice(beforeUnproven).includes('Lesson completed.'));
+    check('real loop: gaps Continue-only stop reports unproven completion, never Lesson completed');
+    await testRealAudioFlow(program.page, program.output);
+    await testAssignedClassicAudio(program.page, origin, program.output);
+    await testRealAudioMissingAnswers(program.page, origin, program.output);
+    await testRestartBound(program.page, program.output);
+    await testTypedSubmitRaces(program.page, origin);
+    await testRealLoopAssignedAudio(program.page, program.output);
+    await testRealLoopMalformedAudio(program.page, program.output);
+    await testRealLoopQuietRejection(program.page, program.output);
+}
+
+async function openTestBrowser() {
+    if (process.env.HANDLER_BROWSER_URL) {
+        return { browser: await puppeteer.connect({ browserURL: process.env.HANDLER_BROWSER_URL, defaultViewport: null }), launched: false };
+    }
+    const browser = await puppeteer.launch({
+        // This harness owns bounded signal cleanup for both browsers.
+        handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
+        headless: process.env.HANDLER_HEADFUL ? false : 'shell',
+        defaultViewport: null,
+        ...(process.env.HANDLER_EXECUTABLE_PATH ? { executablePath: process.env.HANDLER_EXECUTABLE_PATH } : {}),
+    });
+    return { browser, launched: true };
+}
+
 async function main() {
     const phase = process.argv[2] || 'all';
     assert.ok(['all', 'unit', 'integration'].includes(phase), `Unknown test phase: ${phase}`);
@@ -1181,18 +1253,7 @@ async function main() {
     process.once('SIGINT', onSigint);
     process.once('SIGTERM', onSigterm);
     try {
-        if (process.env.HANDLER_BROWSER_URL) {
-            browser = await puppeteer.connect({ browserURL: process.env.HANDLER_BROWSER_URL, defaultViewport: null });
-        } else {
-            browser = await puppeteer.launch({
-                // This harness owns bounded signal cleanup for both browsers.
-                handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
-                headless: process.env.HANDLER_HEADFUL ? false : 'shell',
-                defaultViewport: null,
-                ...(process.env.HANDLER_EXECUTABLE_PATH ? { executablePath: process.env.HANDLER_EXECUTABLE_PATH } : {}),
-            });
-            launched = true;
-        }
+        ({ browser, launched } = await openTestBrowser());
         page = await browser.newPage();
         await page.setRequestInterception(true);
         page.on('request', request => {
@@ -1201,64 +1262,13 @@ async function main() {
         });
 
         if (phase === 'all' || phase === 'unit') {
-            // handler level
-            await testChoiceFlow(page, origin);
-            testChoiceRefusals();
-            await testChoiceMetadataVariants(page, origin);
-            await testOptionReorder(page, origin);
-            await testSemiAutoControl(page, origin);
-            await testAutoMarkingGate(page, origin);
-            await testUnsupportedChoice(page, origin);
-            await testAudioDetection(page, origin);
-            await testAudioGateSignals(page, origin);
-            await testDetectorRegressions(page, origin);
-            await testNormalizedChoice(page, origin);
-            await testUnkeyedChoiceTransition(page, origin);
-            await testControlAssociation(page, origin);
-            await testLiveShapedWrongChoice(page, origin);
-            await testSubmitReadiness(page, origin);
+            await runUnitPhase(page, origin);
         }
 
         if (phase === 'all' || phase === 'integration') {
             // integration level: the real program's loop
             program = await bootRealProgram(origin);
-            await testPracticeContexts(program.page, origin);
-            await testClassicFinalGuards();
-            await testContextWaits(program.page, origin);
-            await testRealLoopAsyncLesson(program.page, program.output);
-            await program.page.goto(origin + '/lesson-multi', { waitUntil: 'domcontentloaded' });
-            assert.deepEqual(await program.page.evaluate(() => [multiFixture.state.selectedOptions === undefined, multiFixture.selectionWrites]), [true, 0]);
-            await program.page.evaluate(() => { window.multiFixture.completeOnSubmit = true; window.startAnswer(); });
-            await program.page.waitForFunction(() => window.multiFixture?.submits === 1, { timeout: 8000 }).catch(e => { throw new Error(e.message + '\n' + program.output()); });
-            await program.page.waitForFunction(async () => !(await window.epTestState()).running, { timeout: 8000 });
-            assert.deepEqual(await program.page.evaluate(() => ({clicks: multiFixture.clicks.sort(), submits: multiFixture.submits})), {clicks:[0,2],submits:1});
-            check('real loop: untouched undefined multi-select state, exact set clicked, verified and submitted once on source-derived local fixture');
-            await program.page.goto(origin + '/lesson-gaps', { waitUntil: 'domcontentloaded' });
-            await program.page.evaluate(() => { window.gapsFixture.complete = true; window.startAnswer(); });
-            await program.page.waitForFunction(() => window.gapsFixture?.submits === 1, { timeout: 8000 }).catch(e => { throw new Error(e.message + '\n' + program.output()); });
-            await program.page.waitForFunction(async () => !(await window.epTestState()).running, { timeout: 8000 });
-            assert.deepEqual(await program.page.evaluate(() => [gapsFixture.inputs, gapsFixture.submits]), [[{index:2,trusted:true},{index:1,trusted:true}],1]);
-            check('real loop: drag-and-drop gaps use exact DOM-order trusted inputs and submit once on source-derived fixture');
-            await program.page.goto(origin + '/lesson-gaps', { waitUntil: 'domcontentloaded' });
-            const beforeUnproven = program.output().length;
-            await program.page.evaluate(() => { window.gapsFixture.continueOnly = true; window.startAnswer(); });
-            await program.page.waitForFunction(() => window.gapsFixture?.submits === 1, { timeout: 8000 }).catch(e => { throw new Error(e.message + '\n' + program.output()); });
-            await program.page.waitForFunction(async () => !(await window.epTestState()).running, { timeout: 8000 });
-            const outputDeadline = Date.now() + 8000;
-            while (!program.output().slice(beforeUnproven).includes('without proof of task completion') && Date.now() < outputDeadline) {
-                await new Promise(r => setTimeout(r, 20));
-            }
-            assert.ok(program.output().slice(beforeUnproven).includes('without proof of task completion'), program.output().slice(beforeUnproven));
-            assert.ok(!program.output().slice(beforeUnproven).includes('Lesson completed.'));
-            check('real loop: gaps Continue-only stop reports unproven completion, never Lesson completed');
-            await testRealAudioFlow(program.page, program.output);
-            await testAssignedClassicAudio(program.page, origin, program.output);
-            await testRealAudioMissingAnswers(program.page, origin, program.output);
-            await testRestartBound(program.page, program.output);
-            await testTypedSubmitRaces(program.page, origin);
-            await testRealLoopAssignedAudio(program.page, program.output);
-            await testRealLoopMalformedAudio(program.page, program.output);
-            await testRealLoopQuietRejection(program.page, program.output);
+            await runIntegrationPhase(program, origin);
         }
 
         console.log(`\nAll ${CHECKS.length} checks passed.`);
