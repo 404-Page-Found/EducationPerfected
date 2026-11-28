@@ -40,28 +40,31 @@ const { playTextboxRound, playNumberBoxRound } = require('../lib/textbox-handler
             await page.evaluate(m => {
                 const f = textboxFixture, c = f.base['box-b'][0], s = c.componentState;
                 if (m.startsWith('editable-')) { const extra = document.createElement('div'); extra.textContent = 'Extra editable'; extra.setAttribute('contenteditable', { 'editable-empty': '', 'editable-plain': 'plaintext-only' }[m] ?? 'true'); f.group.append(extra); }
-                if (m === 'manual') f.self.sectionData.activityGroup.isAutoMarked = false;
-                if (m === 'assessment') f.self.model.gameMode = 2;
-                if (m === 'unsupported-mode') f.self.model.gameMode = 4;
-                if (m === 'numeric') f.q.questionDef.Components[0].ComponentTypeCode = 'NUMBER_BOX_COMPONENT';
-                if (m === 'long') f.q.questionDef.Components[0].ComponentTypeCode = 'LONG_ANSWER_COMPONENT';
-                if (m === 'duplicate') f.base['box-b'].push(c);
-                if (m === 'disabled') c.textBox.disabled = true;
-                if (m === 'prefill') { c.textBox.value = s.userAnswer = 'prefilled'; s.isUserAnswerSet = true; }
-                if (m === 'answer') s.answerOptions = [];
-                if (m === 'missing-state') delete c.componentState;
-                if (m === 'initial') s.injectedInitialText = 'seed';
-                if (m === 'readonly') c.textBox.readOnly = true;
-                if (m === 'pattern') c.textBox.setAttribute('pattern', '[a-z]+');
-                if (m === 'wrong-element') c.visualElement = document.body;
-                if (m === 'unmarked') s.metadataInstance.Marked = 2;
-                if (m === 'mixed-marking') f.q.questionDef.Components.find(d => d.ComponentID === 'box-b').Marked = 0;
-                if (m === 'invalid-marked-def') f.q.questionDef.Components.find(d => d.ComponentID === 'box-b').Marked = 'MARKED_PRIVATE_SENTINEL';
-                if (m === 'unicode-control') s.answerOptions = ['bad\u202e'];
-                if (m === 'mixed-definition') f.q.questionDef.Components.push({ ComponentTypeCode: 'MULTICHOICE_COMPONENT' });
-                if (m === 'stale-value') c.textBox.value = 'stale';
-                if (m === 'variable-mismatch') s.answerOptions = ['resolved-different'];
-                if (m === 'raw-option-change') f.q.questionDef.Components.find(d => d.ComponentID === 'box-b').Options = ['raw-different'];
+                const mutate = {
+                    manual: () => { f.self.sectionData.activityGroup.isAutoMarked = false; },
+                    assessment: () => { f.self.model.gameMode = 2; },
+                    'unsupported-mode': () => { f.self.model.gameMode = 4; },
+                    numeric: () => { f.q.questionDef.Components[0].ComponentTypeCode = 'NUMBER_BOX_COMPONENT'; },
+                    long: () => { f.q.questionDef.Components[0].ComponentTypeCode = 'LONG_ANSWER_COMPONENT'; },
+                    duplicate: () => { f.base['box-b'].push(c); },
+                    disabled: () => { c.textBox.disabled = true; },
+                    prefill: () => { c.textBox.value = s.userAnswer = 'prefilled'; s.isUserAnswerSet = true; },
+                    answer: () => { s.answerOptions = []; },
+                    'missing-state': () => { delete c.componentState; },
+                    initial: () => { s.injectedInitialText = 'seed'; },
+                    readonly: () => { c.textBox.readOnly = true; },
+                    pattern: () => { c.textBox.setAttribute('pattern', '[a-z]+'); },
+                    'wrong-element': () => { c.visualElement = document.body; },
+                    unmarked: () => { s.metadataInstance.Marked = 2; },
+                    'mixed-marking': () => { f.q.questionDef.Components.find(d => d.ComponentID === 'box-b').Marked = 0; },
+                    'invalid-marked-def': () => { f.q.questionDef.Components.find(d => d.ComponentID === 'box-b').Marked = 'MARKED_PRIVATE_SENTINEL'; },
+                    'unicode-control': () => { s.answerOptions = ['bad\u202e']; },
+                    'mixed-definition': () => { f.q.questionDef.Components.push({ ComponentTypeCode: 'MULTICHOICE_COMPONENT' }); },
+                    'stale-value': () => { c.textBox.value = 'stale'; },
+                    'variable-mismatch': () => { s.answerOptions = ['resolved-different']; },
+                    'raw-option-change': () => { f.q.questionDef.Components.find(d => d.ComponentID === 'box-b').Options = ['raw-different']; },
+                };
+                mutate[m]?.();
             }, mutation);
             const d = await detectQuestion(page);
             assert.equal(d.kind, mutation === 'prefill' ? 'textbox' : 'unsupported', mutation);
