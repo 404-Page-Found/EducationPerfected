@@ -29,11 +29,12 @@ async function runCli({ input = process.stdin, output = process.stdout, launch =
         };
         request.resolve = finish;
         pendingApproval = request;
-        unregisterCancel = typeof onCancel === 'function' ? onCancel(() => {
+        const cancelRequest = () => {
             if (pendingApproval !== request) return;
             output.write('Reflection fill cancelled; no further input.\n');
             finish(false);
-        }) : null;
+        };
+        unregisterCancel = typeof onCancel === 'function' ? onCancel(cancelRequest) : null;
         output.write(`Reflection text required for ${approval.key}. Read the visible question and enter your own single-line response (1-2000 characters). Nothing is typed until you confirm. stop or quit cancels.\n`);
     });
     const recorder = require('../lib/assessment-diagnostics').pageRecorder();
