@@ -425,6 +425,51 @@ function noAnswersMessage(kind, isDashTyped) {
     if (isDashTyped) return 'This Dash sprint round ships no accepted answers to answer with; stopping instead of guessing.';
     return `This ${kind === 'audio' ? 'audio' : 'lesson'} question ships no accepted answers to answer with (it may be manually marked); stopping instead of guessing.`;
 }
+/**
+ * Normalizes a string by removing parenthetical content and taking the first
+ * segment separated by ; , or |. Used for question dictionary keys.
+ * Single source lives in lib/question-keys (issue #234 punctuation skew).
+ * @param {string} string
+ * @returns {string}
+ */
+function cleanString(string) {
+    return cleanQuestionString(string);
+}
+
+/**
+ * Checks if an error indicates the page/frame has been destroyed or navigated away.
+ * These errors are expected during normal operation (task completion, browser close)
+ * and should be handled quietly rather than as crashes.
+ * @param {Error|any} e
+ * @returns {boolean}
+ */
+function isPageGoneError(e) {
+    const message = String((e?.message) || e);
+    return /detached Frame|Execution context was destroyed|Cannot find context|Target closed|Session closed|Browser has been closed|Navigating was not successful/i.test(message);
+}
+
+/**
+ * Generates a random alphanumeric string for probing unknown questions.
+ * @param {number} minLength
+ * @param {number} maxLength
+ * @returns {string}
+ */
+function generateRandomString(minLength, maxLength) {
+    const length = Math.floor(Math.random() * (maxLength - minLength + 1)) + minLength;
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let result = '';
+    for (let i = 0; i < length; i++) {
+        result += characters.charAt(Math.floor(Math.random() * characters.length));
+    }
+    return result;
+}
+
+async function waitContextLost(current, key, allowed) {
+    if (current?.kind === 'unsupported') return true;
+    if (current?.key !== key || !allowed) return false;
+    return !await allowed(current);
+}
+
 async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected = () => {}, onStartupPhase = () => {}, legacySignals = false, gapsFillOnly = false, choiceSelectOnly = false, gapsSubmitOnce = false, textboxFillOnly = false, dropdownSubmitOnce = false, multiSelectOnly = false, reflectionTextProvider, accuracy = {}, connectBrowser = null, selectPage = null, browserControls = true } = {}) {
     // F4 popup is the only normal-run dropdown input path. The older
     // Home/ArrowDown mechanism remains only in explicit synthetic regression
@@ -1034,17 +1079,6 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
             // refresh attempt in this session.
             let lastWordListRefresh = null;
 
-            /**
- * Normalizes a string by removing parenthetical content and taking the first
- * segment separated by ; , or |. Used for question dictionary keys.
- * Single source lives in lib/question-keys (issue #234 punctuation skew).
- * @param {string} string
- * @returns {string}
- */
-            function cleanString(string) {
-                return cleanQuestionString(string);
-            }
-
             // Symmetric key variants for "," vs ";" renderings ("eight, 8" vs
             // "eight; 8"). All dict reads/writes use this so a correction
             // learned under one rendering is found from the other (issue #234).
@@ -1092,18 +1126,6 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
  */
             function recordRejection(question, answer) {
                 recordDictRejection(rejectedDict, question, answer);
-            }
-
-            /**
- * Checks if an error indicates the page/frame has been destroyed or navigated away.
- * These errors are expected during normal operation (task completion, browser close)
- * and should be handled quietly rather than as crashes.
- * @param {Error|any} e
- * @returns {boolean}
- */
-            function isPageGoneError(e) {
-                const message = String((e?.message) || e);
-                return /detached Frame|Execution context was destroyed|Cannot find context|Target closed|Session closed|Browser has been closed|Navigating was not successful/i.test(message);
             }
 
             // The login watcher's body (see watchForSession in the startup flow, which
@@ -1414,22 +1436,6 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
             }
 
             /**
- * Generates a random alphanumeric string for probing unknown questions.
- * @param {number} minLength
- * @param {number} maxLength
- * @returns {string}
- */
-            function generateRandomString(minLength, maxLength) {
-                const length = Math.floor(Math.random() * (maxLength - minLength + 1)) + minLength;
-                const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-                let result = '';
-                for (let i = 0; i < length; i++) {
-                    result += characters.charAt(Math.floor(Math.random() * characters.length));
-                }
-                return result;
-            }
-
-            /**
  * Handles whatever modal is on screen after an answer submission.
  * Routes to correctAnswer for wrong-answer modals, clicks exit/continue for completion,
  * or deletes unknown modals.
@@ -1715,12 +1721,6 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
                     question, answer, enter: enter && ENTER,
                 });
             };
-
-            async function waitContextLost(current, key, allowed) {
-                if (current?.kind === 'unsupported') return true;
-                if (current?.key !== key || !allowed) return false;
-                return !await allowed(current);
-            }
 
             async function waitForAdvanceKey(key, timeout, submitted, allowed) {
                 const deadline = timeout > 0 ? Date.now() + timeout : Infinity;
