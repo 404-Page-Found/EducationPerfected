@@ -88,12 +88,14 @@ async function main() {
         assert.equal(state.maintenance.install.method, 'setup-exe');
         assert.deepEqual(state.maintenance.update.plan, { version: '2026.11.30', name: 'a.exe', size: 100 });
         assert.equal(state.maintenance.update.upToDate, false);
+        assert.ok(!Number.isNaN(Date.parse(state.maintenance.update.checkedAt)), 'a check stamps checkedAt so the window can re-check a stale conclusion');
 
         const failing = withInstall({ appUpdate: { fetchAppUpdatePlan: async () => { throw new Error('Release check failed (HTTP 403)'); } } });
         const down = createAppSession(failing.deps);
         const failed = await down.checkUpdate();
         assert.equal(failed.maintenance.update.error, 'Release check failed (HTTP 403)');
         assert.equal(failed.maintenance.update.plan, null);
+        assert.ok(!Number.isNaN(Date.parse(failed.maintenance.update.checkedAt)), 'a failed check still stamps checkedAt');
         console.log('ok update check state');
     }
 

@@ -12,6 +12,7 @@
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const update = require('./update');
 const { shellQuote } = require('./app-maintenance');
+const { resolvePowerShell, psLiteral } = require('./uninstall-windows');
 
 // The installer asset each install method updates through. The Windows setup
 // exe and the macOS .pkg are per-arch fixed names; the Linux package names
@@ -76,56 +77,95 @@ async function fetchAppUpdatePlan({ method, arch = process.arch, currentVersion,
     return planAppUpdate({ method, arch, currentVersion, releases: await response.json() });
 }
 
-// cmd.exe helper, same pattern as the CLI's own Windows update helper: the
-// running app cannot be replaced, so a background helper waits for the app
-// process to exit, runs the verified installer silently, records a one-line
-// receipt the next app launch reports, then removes the staging directory and
-// itself. Paths containing % or ! are rejected: cmd would expand them.
+// Windows installer helper: the running app cannot be replaced, so a
+// background helper waits for the app process to exit, runs the verified
+// installer silently, records a one-line receipt the next app launch reports,
+// then removes the staging directory and itself. The launch mirrors the
+// uninstall handoff proven on a real install (#317/#319): a plain Node child
+// is not reliably independent of an exiting parent on Windows - the app
+// quits for the handoff, the helper never runs a line and no receipt is ever
+// written (the reported "the app closes, then nothing") - so a short-lived
+// PowerShell launcher starts the real helper through Start-Process, and the
+// helper's readiness acknowledgement must arrive before the caller reports
+// the handoff and quits.
 function windowsInstallerHelperScript({ installer, staging, receipt, version, pid, lock }) {
-    for (const value of [installer, staging, receipt, ...(lock ? [lock] : [])]) {
-        if (/[%!]/.test(value)) throw new Error('Update paths must not contain % or ! on Windows');
-    }
     if (!Number.isInteger(pid) || pid <= 0) throw new Error('The installer helper needs the app process id');
     return [
-        '@echo off',
-        // cmd reads batch files in the console OEM code page; without this a
-        // non-ASCII profile path decodes wrong and no longer matches the file.
-        'chcp 65001 >nul',
-        'setlocal',
-        'set "PKG=' + installer + '"',
-        'set "RECEIPT=' + receipt + '"',
-        'set tries=0',
-        ':wait',
-        'tasklist /FI "PID eq ' + pid + '" | find "' + pid + '" >nul 2>&1',
-        'if not errorlevel 1 (',
-        '  set /a tries+=1',
-        '  if %tries% geq 180 goto locked',
-        '  ping -n 2 127.0.0.1 >nul',
-        '  goto wait',
-        ')',
-        '"%PKG%" /SILENT /SUPPRESSMSGBOXES /NORESTART',
-        'if errorlevel 1 goto failed',
-        'echo ok ' + version + '>"%RECEIPT%"',
-        'goto cleanup',
-        ':failed',
-        'echo failed installer-exit-error>"%RECEIPT%"',
-        'goto cleanup',
-        ':locked',
-        'echo failed app-still-running>"%RECEIPT%"',
-        ':cleanup',
-        ...(lock ? ['del /q "' + lock + '" >nul 2>&1'] : []),
-        'rmdir /s /q "' + staging + '" >nul 2>&1',
-        '(goto) 2>nul & del "%~f0" >nul 2>&1',
+        '$ErrorActionPreference = \'Continue\'',
+        '$pkg = ' + psLiteral(installer),
+        '$receipt = ' + psLiteral(receipt),
+        '$staging = ' + psLiteral(staging),
+        'function Receipt($m) { Set-Content -LiteralPath $receipt -Value $m }',
+        'function Cleanup() {',
+        ...(lock ? ['    Remove-Item -LiteralPath ' + psLiteral(lock) + ' -Force -ErrorAction SilentlyContinue'] : []),
+        '    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue',
+        '    Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue',
+        '}',
+        'if (Get-Process -Id ' + pid + ' -ErrorAction SilentlyContinue) {',
+        '    try { Wait-Process -Id ' + pid + ' -Timeout 300 -ErrorAction Stop } catch {',
+        '        if (Get-Process -Id ' + pid + ' -ErrorAction SilentlyContinue) { Receipt \'failed app-still-running\'; Cleanup; exit 1 }',
+        '    }',
+        '}',
+        // The process handle can outlive the files: give the OS a moment to
+        // release the install directory before the installer replaces it.
+        'Start-Sleep -Seconds 2',
+        'try {',
+        '    $p = Start-Process -FilePath $pkg -ArgumentList \'/SILENT\',\'/SUPPRESSMSGBOXES\',\'/NORESTART\' -Wait -PassThru -ErrorAction Stop',
+        '    if ($p.ExitCode -eq 0) { Receipt ' + psLiteral('ok ' + version) + ' } else { Receipt \'failed installer-exit-error\' }',
+        '} catch { Receipt \'failed installer-exit-error\' }',
+        'Cleanup',
         '',
     ].join('\r\n');
 }
 
-// The helper lives OUTSIDE the staging directory it removes: cmd reads batch
-// files lazily and a script cannot reliably delete its own folder.
-function startWindowsInstallerHelper({ installer, staging, receipt, version, pid, lock, spawnDetached }) {
-    const helper = staging + '.cmd';
-    fs.writeFileSync(helper, windowsInstallerHelperScript({ installer, staging, receipt, version, pid, lock }), { mode: 0o700 });
-    spawnDetached(process.env.ComSpec || 'cmd.exe', ['/c', helper]);
+// stdio is ignored, so spawn success or failure surfaces only through the
+// 'spawn'/'error' events. Confirming the launcher actually started before the
+// caller reports a handoff (and quits) is what turns a silent no-op into a
+// shown error.
+function awaitInstallerSpawn(child) {
+    if (!child || typeof child.once !== 'function') return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const cleanup = () => { clearTimeout(timer); child.removeListener('spawn', onSpawn); child.removeListener('error', onError); };
+        const onSpawn = () => { cleanup(); resolve(); };
+        const onError = error => {
+            cleanup();
+            reject(new Error('Could not start the installer helper (' + error.message + '). Nothing was changed.'));
+        };
+        const timer = setTimeout(() => { cleanup(); resolve(); }, 10000);
+        if (typeof timer.unref === 'function') timer.unref();
+        child.once('spawn', onSpawn);
+        child.once('error', onError);
+    });
+}
+
+async function waitForInstallerReady(ready, timeoutMs = 10000) {
+    const deadline = Date.now() + timeoutMs;
+    while (!fs.existsSync(ready)) {
+        if (Date.now() >= deadline) throw new Error('The installer helper did not become ready in time. It may still start after this app closes; if it does not, no files were changed.');
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    fs.unlinkSync(ready);
+}
+
+async function startWindowsInstallerHelper({ installer, staging, receipt, version, pid, lock, env = process.env, spawnDetached, waitReady = waitForInstallerReady }) {
+    const helper = staging + '.ps1';
+    const ready = helper + '.ready';
+    // The BOM matters: Windows PowerShell 5.1 reads a BOM-less .ps1 as ANSI,
+    // which mangles non-ASCII characters in install paths.
+    // The acknowledgement is written by the actual independent helper, not
+    // the short-lived launcher. Keep the app alive until it arrives.
+    fs.writeFileSync(helper, '\uFEFF' + 'Set-Content -LiteralPath ' + psLiteral(ready) + " -Value 'ready' -ErrorAction Stop\r\n" + windowsInstallerHelperScript({ installer, staging, receipt, version, pid, lock }), { mode: 0o700 });
+    const powershell = resolvePowerShell(env);
+    // Start-Process creates the independent hidden window that a plain Node
+    // child lacks. Do not use Node's detached console flag, which fails to
+    // run PowerShell on the native lane. EncodedCommand avoids shell/path
+    // parsing.
+    const argumentsText = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + helper + '"';
+    const launch = 'Start-Process -FilePath ' + psLiteral(powershell) + ' -ArgumentList ' + psLiteral(argumentsText) + ' -WindowStyle Hidden -WorkingDirectory ' + psLiteral(path.dirname(staging)) + ' -ErrorAction Stop';
+    const encoded = Buffer.from(launch, 'utf16le').toString('base64');
+    const child = spawnDetached(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded]);
+    await awaitInstallerSpawn(child);
+    await waitReady(ready);
     return helper;
 }
 
@@ -168,10 +208,12 @@ async function applyAppUpdate(plan, {
     receipt,
     lock,
     fetchImpl = globalThis.fetch,
+    env = process.env,
     spawnDetached = (command, args) => require('./windows-helper-spawn').spawnBackgroundHelper(command, args),
     spawnSync = require('node:child_process').spawnSync,
     hasPkexec,
     beforeHandoff = async () => {},
+    waitReady,
     write = () => {},
 } = {}) {
     const staging = fs.mkdtempSync(path.join(stagingParent, '.educationperfected-app-update-'));
@@ -191,7 +233,7 @@ async function applyAppUpdate(plan, {
         }
         await beforeHandoff();
         if (platform === 'win32') {
-            const outcome = handoffWindowsInstaller({ staged, staging, receipt, version: plan.version, pid, lock, spawnDetached, write });
+            const outcome = await handoffWindowsInstaller({ staged, staging, receipt, version: plan.version, pid, lock, env, spawnDetached, waitReady, write });
             helperOwned = true; // staging and the helper script belong to the helper now
             return outcome;
         }
@@ -209,16 +251,23 @@ async function applyAppUpdate(plan, {
     } finally {
         if (!helperOwned && !keepStaging) {
             fs.rmSync(staging, { recursive: true, force: true });
-            fs.rmSync(staging + '.cmd', { force: true });
+            for (const suffix of ['.cmd', '.ps1', '.cmd.ready', '.ps1.ready']) fs.rmSync(staging + suffix, { force: true });
         }
     }
 }
 
-// Windows handoff: a background helper runs the verified installer once the
-// app process exits. The caller marks staging helper-owned on success.
-function handoffWindowsInstaller({ staged, staging, receipt, version, pid, lock, spawnDetached, write }) {
+// Windows handoff: an acknowledged independent helper runs the verified
+// installer once the app process exits. The caller marks staging helper-owned
+// on success; a helper that cannot start or never acknowledges throws here,
+// before the app closes, so the failure is shown instead of silent.
+async function handoffWindowsInstaller({ staged, staging, receipt, version, pid, lock, env, spawnDetached, waitReady, write }) {
     if (!receipt) throw new Error('The Windows installer helper needs a receipt path');
-    startWindowsInstallerHelper({ installer: staged, staging, receipt, version, pid, lock, spawnDetached });
+    await startWindowsInstallerHelper({ installer: staged, staging, receipt, version, pid, lock, env, spawnDetached, waitReady });
+    // The helper is acknowledged running; mark the handoff in the receipt so
+    // a helper that dies before its final receipt still leaves a trace on the
+    // next launch (the helper overwrites this with the real outcome). Never
+    // fail an acknowledged handoff over the marker.
+    try { fs.writeFileSync(receipt, 'installer-started ' + version + '\n', { mode: 0o600 }); } catch { /* the helper's own receipt still follows a real install */ }
     write('The verified installer starts when the app closes and upgrades the app and the CLI together.');
     return { status: 'installer-started', quitRequired: true, version };
 }
@@ -253,4 +302,4 @@ function handoffLinuxElevated({ method, staged, version, spawnSync, write }) {
     return { outcome: { status: 'updated', quitRequired: true, version }, keepPackage: false };
 }
 
-module.exports = { installerAssetName, planAppUpdate, fetchAppUpdatePlan, applyAppUpdate, windowsInstallerHelperScript, startWindowsInstallerHelper, macosInstallerCommand, linuxInstallCommand, detectPkexec, RELEASE_HEADERS };
+module.exports = { installerAssetName, planAppUpdate, fetchAppUpdatePlan, applyAppUpdate, windowsInstallerHelperScript, startWindowsInstallerHelper, awaitInstallerSpawn, waitForInstallerReady, macosInstallerCommand, linuxInstallCommand, detectPkexec, RELEASE_HEADERS };

@@ -94,7 +94,7 @@ function createAppSession({
     let installInfoCache;
     let pendingPlan = null; // the full update plan (URLs); state shows only display fields
     const maintenance = {
-        update: { checking: false, applying: false, plan: null, upToDate: false, latest: null, error: null, manual: null, log: [], lastResult: null },
+        update: { checking: false, applying: false, plan: null, upToDate: false, latest: null, error: null, manual: null, log: [], lastResult: null, checkedAt: null },
     };
 
     const emit = (name, payload) => onEvent(name, payload);
@@ -228,7 +228,9 @@ function createAppSession({
             const info = installInfo();
             if (!info) throw new Error('Update from the app needs the app installed by an OS installer; this copy has no recognized install layout.');
             if (maintenance.update.checking || maintenance.update.applying) return getState();
-            maintenance.update = { ...maintenance.update, checking: true, error: null, manual: null };
+            // checkedAt stamps every check attempt (success or failure) so the
+            // window can re-check a stale conclusion instead of showing it forever.
+            maintenance.update = { ...maintenance.update, checking: true, error: null, manual: null, checkedAt: new Date().toISOString() };
             emitState();
             try {
                 const plan = await appUpdate.fetchAppUpdatePlan({ method: info.method, arch, currentVersion: getState().version, fetchImpl });
