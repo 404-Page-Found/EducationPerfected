@@ -14,14 +14,14 @@ The checkout must be clean, including source hidden by local/global Git excludes
 
 The development notice set includes the exact pinned Node.js 22.23.4 source LICENSE and bundled-component notices, with checked-in source URL and SHA-256 provenance. The builder refuses a different runtime version or changed notice bytes. Version matching is not proof that a custom or vendor-patched Node executable has identical components or licensing; final runtime provenance and notice completeness still require review before distribution.
 
-## Downloadable stable-release preparation (moved from README)
+## Downloadable stable release (moved from README)
 
 
 A separate [downloadable release policy](downloadable-beta-policy.md) defines
 an unsigned executable candidate that does not bundle Chrome. It requires an interactive terminal on first
 run and asks before downloading a fixed Chrome for Testing version directly from Google,
 then retains it in a local cache. It needs internet for that first download and
-is not an offline all-in-one bundle. Stable version `2026.11.16` was prepared without a prerelease suffix and is published as [v2026.11.16](https://github.com/404-Page-Found/EducationPerfected/releases/tag/v2026.11.16) (15 November 2026), with the five-target native validation, exact-artifact notices/integrity evidence and release approval completed for it. Existing development builds that embed Chrome are not eligible
+is not an offline all-in-one bundle. Stable version `2026.11.16` has no prerelease suffix and is published as [v2026.11.16](https://github.com/404-Page-Found/EducationPerfected/releases/tag/v2026.11.16) (15 November 2026), with the five-target native validation, exact-artifact notices/integrity evidence and release approval completed for it. Existing development builds that embed Chrome are not eligible
 for this publication path. Source ZIP use is unchanged: `npm ci`, then `npm run cli`.
 
 ## Packaged maintenance (moved from README)

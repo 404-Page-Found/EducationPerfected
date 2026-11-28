@@ -28,4 +28,4 @@ const install=fs.readFileSync(path.join(npmdir,'install.js'),'utf8');
 for(const required of ['EP_INSTALL_BASE_URL','SHA256SUMS','Checksum mismatch','macos-arm64','linux-arm64','windows-x64','createHash(\'sha256\')','educationperfected-install.json',"method:'npm'"])assert.ok(install.includes(required),required);
 for(const required of ['20 payload files','install.sh','install.ps1','educationperfected-macos-arm64.pkg','_amd64.deb','.x86_64.rpm','educationperfected-${VERSION}.tgz'])assert.ok(publish.includes(required),required);
 assert.ok(require('../package.json').scripts['test:phase3'].includes('platform-packages-policy-test.js'),'wired into test:phase3');
-console.log('Platform packages: pkg/deb/rpm byte-verified in lanes, curl/PowerShell installers verify SHA256SUMS, npm package prepared and published by the Publish workflow once the release is live.');
+console.log('Platform packages: pkg/deb/rpm byte-verified in lanes, curl/PowerShell installers verify SHA256SUMS, npm package published by the Publish workflow once the release is live.');
