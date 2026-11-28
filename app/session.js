@@ -280,14 +280,6 @@ function createAppSession({
                 maintenance.update.applying = false;
                 maintenance.update.plan = null;
                 maintenance.update.manual = result.manual || null;
-                // A Windows handoff leaves a marker receipt before the app closes:
-                // the helper overwrites it with the install outcome, so if the
-                // helper never runs or dies silently the next launch still shows
-                // the update reached the handoff instead of looking like nothing
-                // happened.
-                if (result.status === 'installer-started') {
-                    try { fs.writeFileSync(receiptFile(), 'installer-started ' + result.version + '\n', { mode: 0o600 }); } catch { /* the helper's own receipt still follows a real install */ }
-                }
                 emitState();
                 if (!result.quitRequired && sessionState === 'closed') {
                     // A Linux install that could not run: the app is unchanged,

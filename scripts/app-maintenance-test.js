@@ -128,10 +128,6 @@ async function main() {
         assert.equal(state.maintenance.update.plan, null, 'the plan is consumed');
         assert.deepEqual(state.maintenance.update.log, ['Checksum verified.']);
         assert.ok(applied.events.some(e => e.name === 'maintenance-progress' && e.payload.kind === 'update'));
-        // The handoff marker receipt is written before the app closes, so a
-        // helper that never reports back is visible on the next launch.
-        const marker = fs.readFileSync(path.join(applied.home, '.educationperfected', 'app-update-result.txt'), 'utf8');
-        assert.equal(marker.trim(), 'installer-started 2026.11.30');
         await assert.rejects(() => session.applyUpdate(), /Check for an update first/);
         console.log('ok update handoff');
     }

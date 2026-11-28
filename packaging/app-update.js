@@ -263,6 +263,11 @@ async function applyAppUpdate(plan, {
 async function handoffWindowsInstaller({ staged, staging, receipt, version, pid, lock, env, spawnDetached, waitReady, write }) {
     if (!receipt) throw new Error('The Windows installer helper needs a receipt path');
     await startWindowsInstallerHelper({ installer: staged, staging, receipt, version, pid, lock, env, spawnDetached, waitReady });
+    // The helper is acknowledged running; mark the handoff in the receipt so
+    // a helper that dies before its final receipt still leaves a trace on the
+    // next launch (the helper overwrites this with the real outcome). Never
+    // fail an acknowledged handoff over the marker.
+    try { fs.writeFileSync(receipt, 'installer-started ' + version + '\n', { mode: 0o600 }); } catch { /* the helper's own receipt still follows a real install */ }
     write('The verified installer starts when the app closes and upgrades the app and the CLI together.');
     return { status: 'installer-started', quitRequired: true, version };
 }

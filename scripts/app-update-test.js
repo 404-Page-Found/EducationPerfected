@@ -108,14 +108,23 @@ function fullRelease(tag, version) {
             method: 'setup-exe', platform: 'win32', pid: 4321,
             stagingParent: parent, receipt: path.join(parent, 'app-update-result.txt'),
             fetchImpl: fakeFetch(fullRelease('v2026.11.30', '2026.11.30')),
-            spawnDetached: (command, args) => { spawned.push([command, args]); },
-            waitReady: async () => {},
+            // The mock launcher emits spawn and the mock helper writes its
+            // readiness file, so the real spawn/ack waits are exercised.
+            spawnDetached: (command, args) => {
+                spawned.push([command, args]);
+                const launch = Buffer.from(args[4], 'base64').toString('utf16le');
+                const helperPath = launch.match(/-File "([^"]+)"/)[1];
+                fs.writeFileSync(helperPath + '.ready', 'ready');
+                return { once: (name, fn) => { if (name === 'spawn') setImmediate(fn); }, removeListener: () => {} };
+            },
             beforeHandoff: async () => { spawned.push(['beforeHandoff']); },
         });
         assert.equal(result.status, 'installer-started');
         assert.deepEqual(spawned[0], ['beforeHandoff'], 'the session closes before the helper starts');
         assert.equal(result.quitRequired, true);
         assert.equal(spawned.length, 2);
+        const receiptPath = path.join(parent, 'app-update-result.txt');
+        assert.equal(fs.readFileSync(receiptPath, 'utf8'), 'installer-started 2026.11.30\n', 'an acknowledged handoff leaves the marker receipt the helper will overwrite');
         // The launcher is a short-lived PowerShell that Start-Process'es the
         // real helper, so the helper survives the app closing.
         assert.deepEqual(spawned[1][1].slice(0, 4), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand']);
@@ -123,6 +132,7 @@ function fullRelease(tag, version) {
         assert.ok(launch.startsWith('Start-Process -FilePath '), 'the launcher hands the helper to Start-Process');
         const helper = fs.readdirSync(parent).find(name => name.endsWith('.ps1'));
         assert.ok(helper, 'a PowerShell helper script was staged next to staging');
+        assert.ok(!fs.existsSync(path.join(parent, helper + '.ready')), 'the readiness acknowledgement was consumed');
         const script = fs.readFileSync(path.join(parent, helper), 'utf8');
         for (const expected of ['\uFEFF', 'Set-Content -LiteralPath', 'Wait-Process -Id 4321', "'/SILENT','/SUPPRESSMSGBOXES','/NORESTART'", 'educationperfected-windows-x64-setup.exe', "'ok 2026.11.30'", "'failed app-still-running'", "'failed installer-exit-error'", 'Remove-Item -LiteralPath $staging']) {
             assert.ok(script.includes(expected), expected);
@@ -147,6 +157,7 @@ function fullRelease(tag, version) {
             waitReady: async () => { throw new Error('The installer helper did not become ready in time.'); },
         }), /did not become ready/);
         assert.equal(fs.readdirSync(parent).filter(name => name.startsWith('.educationperfected-app-update')).length, 0, 'staging is cleaned when the handoff fails');
+        assert.ok(!fs.existsSync(path.join(parent, 'app-update-result.txt')), 'no marker receipt without an acknowledged helper');
         fs.rmSync(parent, { recursive: true, force: true });
         console.log('ok windows handoff failure is shown');
     }

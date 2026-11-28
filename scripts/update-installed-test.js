@@ -35,7 +35,8 @@ const stream = value => new ReadableStream({ start(c) { c.enqueue(value); c.clos
         spawnDetached: (command, args) => {
             spawned.push([command, args]);
             const launch = Buffer.from(args[4], 'base64').toString('utf16le');
-            helpers.push(launch.match(/-File "([^"]+)"/)[1]);
+            // The path is a PowerShell literal: '' decodes back to '.
+            helpers.push(launch.match(/-File "([^"]+)"/)[1].replaceAll("''", "'"));
         },
         waitReady: async () => {},
     };
@@ -51,7 +52,7 @@ const stream = value => new ReadableStream({ start(c) { c.enqueue(value); c.clos
         assert.ok(fs.existsSync(executable + '.update.lock'), 'lock survives installer handoff');
         let script = fs.readFileSync(helpers.at(-1), 'utf8');
         assert.ok(script.includes(assetName));
-        assert.ok(script.includes("Remove-Item -LiteralPath '" + executable + ".update.lock'"), 'helper owns lock cleanup');
+        assert.ok(script.includes("Remove-Item -LiteralPath '" + executable.replaceAll("'", "''") + ".update.lock'"), 'helper owns lock cleanup');
         await assert.rejects(update.updateCommand(base), /Another update.*Close all EducationPerfected/s);
         fs.rmSync(executable + '.update.lock');
         assert.ok(script.includes("'/SILENT','/SUPPRESSMSGBOXES','/NORESTART'"));
