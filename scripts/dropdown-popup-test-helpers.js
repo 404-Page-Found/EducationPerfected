@@ -21,41 +21,47 @@ async function installPopupEmulation(page, { commitDuringNavigation = false, clo
             return original.call(this, selector);
         };
         const isOpen = select => openNode ? openNode === select : open;
+        const fire = (select, name) => select.dispatchEvent(new Event(name, { bubbles: true }));
+        const onF4 = (select, index, event) => {
+            if (never) { event.preventDefault(); return; }
+            let opened = select;
+            if (index === replaceAt) {
+                const clone = select.cloneNode(true);
+                clone.selectedIndex = select.selectedIndex;
+                select.replaceWith(clone);
+                attach(clone);
+                opened = clone;
+                openNode = clone;
+            }
+            const mark = () => { if (openNode) openNode = opened; else open = true; };
+            if (delay) setTimeout(mark, delay); else mark();
+            provisional = select.selectedIndex;
+            event.preventDefault();
+        };
+        const onArrowDown = (select, index, event) => {
+            provisional = Math.min(select.options.length - 1, provisional + 1);
+            event.preventDefault();
+            if (commit) {
+                select.selectedIndex = provisional;
+                fire(select, 'input');
+                fire(select, 'change');
+            }
+            if (close || index === closeAt) { open = false; if (openNode === select) openNode = null; }
+        };
+        const onEnter = (select, event) => {
+            open = false;
+            if (openNode === select) openNode = null;
+            select.selectedIndex = provisional;
+            event.preventDefault();
+            fire(select, 'input');
+            fire(select, 'change');
+        };
         const attach = select => {
             select.addEventListener('keydown', event => {
                 const index = selects.indexOf(select);
-                if (event.key === 'F4') {
-                    if (never) { event.preventDefault(); return; }
-                    let opened = select;
-                    if (index === replaceAt) {
-                        const clone = select.cloneNode(true);
-                        clone.selectedIndex = select.selectedIndex;
-                        select.replaceWith(clone);
-                        attach(clone);
-                        opened = clone;
-                        openNode = clone;
-                    }
-                    const mark = () => { if (openNode) openNode = opened; else open = true; };
-                    if (delay) setTimeout(mark, delay); else mark();
-                    provisional = select.selectedIndex;
-                    event.preventDefault();
-                } else if (isOpen(select) && event.key === 'ArrowDown') {
-                    provisional = Math.min(select.options.length - 1, provisional + 1);
-                    event.preventDefault();
-                    if (commit) {
-                        select.selectedIndex = provisional;
-                        select.dispatchEvent(new Event('input', { bubbles: true }));
-                        select.dispatchEvent(new Event('change', { bubbles: true }));
-                    }
-                    if (close || index === closeAt) { open = false; if (openNode === select) openNode = null; }
-                } else if (isOpen(select) && event.key === 'Enter') {
-                    open = false;
-                    if (openNode === select) openNode = null;
-                    select.selectedIndex = provisional;
-                    event.preventDefault();
-                    select.dispatchEvent(new Event('input', { bubbles: true }));
-                    select.dispatchEvent(new Event('change', { bubbles: true }));
-                }
+                if (event.key === 'F4') onF4(select, index, event);
+                else if (isOpen(select) && event.key === 'ArrowDown') onArrowDown(select, index, event);
+                else if (isOpen(select) && event.key === 'Enter') onEnter(select, event);
             }, true);
         };
         for (const select of selects) attach(select);
