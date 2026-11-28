@@ -236,6 +236,12 @@ function promptSecret(label, cleaner) {
             bytes.pop();
             echo('\b \b');   // erase the echoed character
         };
+        // Ctrl+C: leave cleanly, no stack trace.
+        const interrupt = () => {
+            finish(null);
+            if (process.listenerCount('SIGINT')) process.emit('SIGINT');
+            else process.exit(130);
+        };
         const onData = chunk => {
             for (const byte of chunk) {
                 if (consumeEscapeByte(byte)) continue;
@@ -244,11 +250,7 @@ function promptSecret(label, cleaner) {
                     continue;
                 }
                 if (byte === 13 || byte === 10) return finish(cleaner(Buffer.from(bytes).toString('utf8')));
-                if (byte === 3) {  // Ctrl+C: leave cleanly, no stack trace
-                    finish(null);
-                    if (process.listenerCount('SIGINT')) process.emit('SIGINT');
-                    else process.exit(130);
-                }
+                if (byte === 3) interrupt();
                 if (byte === 8 || byte === 127) backspace();
                 else if (byte >= 32) {
                     bytes.push(byte);
