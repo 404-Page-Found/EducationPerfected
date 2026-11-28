@@ -7,7 +7,7 @@ const { waitForPackagedCheckpoint } = require('./packaged-checkpoint');
  const arrived = await waitForPackagedCheckpoint(()=>elapsed >= 31000, opts);
  assert.equal(arrived.outcome, 'arrived'); assert.equal(arrived.elapsedMs, 31000);
  elapsed=0;
- await assert.rejects(waitForPackagedCheckpoint(()=>elapsed >= 31000,{...opts,milliseconds:20000}), /\"outcome\":\"timeout\"/);
+ await assert.rejects(waitForPackagedCheckpoint(()=>elapsed >= 31000,{...opts,milliseconds:20000}), /"outcome":"timeout"/);
  elapsed=31000;
  assert.equal(elapsed,31000,'Startup checkpoint must permit observation past Puppeteer launch 30s default');
  elapsed=0;

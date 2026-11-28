@@ -55,7 +55,7 @@ const eachSequential = (values, run) => values.reduce((previous, value) => previ
                 if (m === 'wrongType') f.component.type = 'multichoice';
                 if (m === 'wrongId') f.component.id = 'other';
                 if (m === 'visualMismatch') f.component.visualElement = document.body;
-                if (m === 'metadataIdentity') f.state.metadata = JSON.parse(JSON.stringify(f.comp));
+                if (m === 'metadataIdentity') f.state.metadata = structuredClone(f.comp);
                 if (m === 'noCached') f.q.cachedRenderers = { 1: { identifiedComponents: { baseComponents: {} } } };
                 if (m === 'ambiguousCached') f.q.cachedRenderers[1].identifiedComponents.baseComponents[f.comp.ComponentID].push(f.component);
                 if (m === 'noQuestionElement') f.state.questionElement = null;
