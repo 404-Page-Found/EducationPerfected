@@ -20,6 +20,17 @@
 const ACTIONS = new Set(['status', 'start', 'stop', 'mode', 'refresh', 'accuracy', 'delay', 'reports']);
 const MODES = new Set(['auto', 'semi']);
 
+function isSettingChange(name, value) {
+    if (!['accuracy', 'delay', 'reports'].includes(name)) return false;
+    const settingValue = String(value ?? '').trim().toLowerCase();
+    const settingRead = name === 'accuracy' ? ['', 'show', 'status'].includes(settingValue) : settingValue === '';
+    return !settingRead;
+}
+
+function optionalText(value) {
+    return value === undefined || value === null || value === '' ? undefined : String(value);
+}
+
 function createAppSession({
     // The core import must stay lazy: requiring index.js loads Puppeteer.
     launchProgram = (...args) => require('../index').launchProgram(...args),
@@ -356,9 +367,7 @@ function createAppSession({
         async action(name, value) {
             if (!ACTIONS.has(name)) throw new Error('Unknown app control.');
             if (!controls) throw new Error('The browser session is not running.');
-            const settingValue = String(value ?? '').trim().toLowerCase();
-            const settingRead = name === 'accuracy' ? ['', 'show', 'status'].includes(settingValue) : ['delay', 'reports'].includes(name) && settingValue === '';
-            if (['accuracy', 'delay', 'reports'].includes(name) && !settingRead && !['stopped', 'completed', 'error'].includes(controls.status()?.state)) {
+            if (isSettingChange(name, value) && !['stopped', 'completed', 'error'].includes(controls.status()?.state)) {
                 throw new Error('Stop the run before changing settings.');
             }
             let result;
@@ -372,11 +381,11 @@ function createAppSession({
                 case 'refresh': result = await controls.refresh(); break;
                 case 'accuracy': result = await controls.setAccuracy(String(value ?? '')); break;
                 case 'reports':
-                    result = controls.reports(value === undefined || value === null || value === '' ? undefined : String(value));
+                    result = controls.reports(optionalText(value));
                     if (result?.error) throw new Error(result.error);
                     break;
                 case 'delay':
-                    result = controls.delay(value === undefined || value === null || value === '' ? undefined : String(value));
+                    result = controls.delay(optionalText(value));
                     if (result?.error) throw new Error(result.error);
                     break;
             }
