@@ -16,7 +16,6 @@ const screens = {
 let latest = null;
 let startedOnce = false;
 let reflectionId = null;
-let updateCheckedOnce = false;
 const pendingSettings = new Set();
 
 // --- Wiring ---
@@ -206,8 +205,10 @@ function renderMaintenance(state) {
     $('update-log').textContent = (update.log || []).join('\n');
     $('update-manual').hidden = !update.manual;
     $('update-manual').textContent = update.manual ? `Run this in a terminal, then relaunch the app: ${update.manual}` : '';
-    // One quiet background check per app run once the main screen is up.
-    if (state.session === 'ready') maybeCheckUpdateOnce(maintenance, update);
+    // A quiet background check once the main screen is up, then a fresh check
+    // every 15 minutes: a release published while the app is open must surface
+    // without a restart or a manual click.
+    if (state.session === 'ready') maybeCheckUpdate(maintenance, update);
 }
 
 function updateStatusLines(maintenance, update) {
@@ -224,18 +225,21 @@ function updateStatusLines(maintenance, update) {
         const size = update.plan.size === null || update.plan.size === undefined ? 'unknown size' : `${(update.plan.size / 1048576).toFixed(1)} MB`;
         lines.push(`Update available: v${update.plan.version} (${size}). The app and the educationperfected command are updated together.`);
     } else if (update.upToDate) {
-        lines.push(`Up to date${update.latest ? ` (latest release: v${update.latest})` : ''}.`);
+        const checked = update.checkedAt ? `, checked ${new Date(update.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+        lines.push(`Up to date${update.latest ? ` (latest release: v${update.latest})` : ''}${checked}.`);
     } else {
         lines.push('The app updates through the same verified OS installer that installed it.');
     }
     return lines;
 }
 
-function maybeCheckUpdateOnce(maintenance, update) {
-    if (maintenance.install && !updateCheckedOnce && !update.checking && !update.applying && !update.plan && !update.upToDate && !update.error) {
-        updateCheckedOnce = true;
-        api.checkUpdate().catch(() => {});
-    }
+const UPDATE_RECHECK_MS = 15 * 60 * 1000;
+
+function maybeCheckUpdate(maintenance, update) {
+    if (!maintenance.install || update.checking || update.applying || update.plan) return;
+    const checkedAt = update.checkedAt ? Date.parse(update.checkedAt) : 0;
+    if (Date.now() - checkedAt < UPDATE_RECHECK_MS) return;
+    api.checkUpdate().catch(() => {});
 }
 
 // Update progress means the session's log grew; pull fresh state so the

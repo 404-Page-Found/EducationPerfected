@@ -279,6 +279,7 @@ async function updateCommand({
     spawn = require('node:child_process').spawnSync,
     spawnDetached = (command, args) => require('./windows-helper-spawn').spawnBackgroundHelper(command, args),
     healthcheck,
+    waitReady,
 } = {}) {
     const write = line => output.write(line + '\n');
     if (!packaged) {
@@ -289,7 +290,7 @@ async function updateCommand({
     // The setup install owns more than its CLI binary. A raw swap would leave
     // Electron absent/stale and preserve the v2026.11.16 CLI Start-menu target.
     if (platform === 'win32' && require('../lib/install-record').detectInstall({ executable, platform, spawn }).method === 'setup-exe') {
-        return require('./installed-update').updateWindowsInstall({ executable, currentVersion, arch, input, output, fetchImpl, confirm, spawnDetached });
+        return require('./installed-update').updateWindowsInstall({ executable, currentVersion, arch, input, output, fetchImpl, confirm, spawnDetached, waitReady });
     }
     const directory = preflightExecutable(executable);
     const assetName = releaseAssetName(platform, arch);

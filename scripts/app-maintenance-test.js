@@ -88,12 +88,14 @@ async function main() {
         assert.equal(state.maintenance.install.method, 'setup-exe');
         assert.deepEqual(state.maintenance.update.plan, { version: '2026.11.30', name: 'a.exe', size: 100 });
         assert.equal(state.maintenance.update.upToDate, false);
+        assert.ok(!Number.isNaN(Date.parse(state.maintenance.update.checkedAt)), 'a check stamps checkedAt so the window can re-check a stale conclusion');
 
         const failing = withInstall({ appUpdate: { fetchAppUpdatePlan: async () => { throw new Error('Release check failed (HTTP 403)'); } } });
         const down = createAppSession(failing.deps);
         const failed = await down.checkUpdate();
         assert.equal(failed.maintenance.update.error, 'Release check failed (HTTP 403)');
         assert.equal(failed.maintenance.update.plan, null);
+        assert.ok(!Number.isNaN(Date.parse(failed.maintenance.update.checkedAt)), 'a failed check still stamps checkedAt');
         console.log('ok update check state');
     }
 
@@ -126,6 +128,10 @@ async function main() {
         assert.equal(state.maintenance.update.plan, null, 'the plan is consumed');
         assert.deepEqual(state.maintenance.update.log, ['Checksum verified.']);
         assert.ok(applied.events.some(e => e.name === 'maintenance-progress' && e.payload.kind === 'update'));
+        // The handoff marker receipt is written before the app closes, so a
+        // helper that never reports back is visible on the next launch.
+        const marker = fs.readFileSync(path.join(applied.home, '.educationperfected', 'app-update-result.txt'), 'utf8');
+        assert.equal(marker.trim(), 'installer-started 2026.11.30');
         await assert.rejects(() => session.applyUpdate(), /Check for an update first/);
         console.log('ok update handoff');
     }

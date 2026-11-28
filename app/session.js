@@ -94,7 +94,7 @@ function createAppSession({
     let installInfoCache;
     let pendingPlan = null; // the full update plan (URLs); state shows only display fields
     const maintenance = {
-        update: { checking: false, applying: false, plan: null, upToDate: false, latest: null, error: null, manual: null, log: [], lastResult: null },
+        update: { checking: false, applying: false, plan: null, upToDate: false, latest: null, error: null, manual: null, log: [], lastResult: null, checkedAt: null },
     };
 
     const emit = (name, payload) => onEvent(name, payload);
@@ -228,7 +228,9 @@ function createAppSession({
             const info = installInfo();
             if (!info) throw new Error('Update from the app needs the app installed by an OS installer; this copy has no recognized install layout.');
             if (maintenance.update.checking || maintenance.update.applying) return getState();
-            maintenance.update = { ...maintenance.update, checking: true, error: null, manual: null };
+            // checkedAt stamps every check attempt (success or failure) so the
+            // window can re-check a stale conclusion instead of showing it forever.
+            maintenance.update = { ...maintenance.update, checking: true, error: null, manual: null, checkedAt: new Date().toISOString() };
             emitState();
             try {
                 const plan = await appUpdate.fetchAppUpdatePlan({ method: info.method, arch, currentVersion: getState().version, fetchImpl });
@@ -278,6 +280,14 @@ function createAppSession({
                 maintenance.update.applying = false;
                 maintenance.update.plan = null;
                 maintenance.update.manual = result.manual || null;
+                // A Windows handoff leaves a marker receipt before the app closes:
+                // the helper overwrites it with the install outcome, so if the
+                // helper never runs or dies silently the next launch still shows
+                // the update reached the handoff instead of looking like nothing
+                // happened.
+                if (result.status === 'installer-started') {
+                    try { fs.writeFileSync(receiptFile(), 'installer-started ' + result.version + '\n', { mode: 0o600 }); } catch { /* the helper's own receipt still follows a real install */ }
+                }
                 emitState();
                 if (!result.quitRequired && sessionState === 'closed') {
                     // A Linux install that could not run: the app is unchanged,

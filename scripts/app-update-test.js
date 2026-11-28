@@ -97,8 +97,9 @@ function fullRelease(tag, version) {
         console.log('ok release fetch');
     }
 
-    // Windows: the helper waits for the app process, runs the verified
-    // installer silently, writes a receipt, and owns the staging directory.
+    // Windows: an acknowledged independent helper waits for the app process,
+    // runs the verified installer silently, writes a receipt, and owns the
+    // staging directory.
     {
         const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ep-app-update-test-'));
         const spawned = [];
@@ -107,31 +108,52 @@ function fullRelease(tag, version) {
             method: 'setup-exe', platform: 'win32', pid: 4321,
             stagingParent: parent, receipt: path.join(parent, 'app-update-result.txt'),
             fetchImpl: fakeFetch(fullRelease('v2026.11.30', '2026.11.30')),
-            spawnDetached: (command, args) => spawned.push([command, args]),
+            spawnDetached: (command, args) => { spawned.push([command, args]); },
+            waitReady: async () => {},
             beforeHandoff: async () => { spawned.push(['beforeHandoff']); },
         });
         assert.equal(result.status, 'installer-started');
         assert.deepEqual(spawned[0], ['beforeHandoff'], 'the session closes before the helper starts');
         assert.equal(result.quitRequired, true);
         assert.equal(spawned.length, 2);
-        const helper = spawned[1][1][1];
-        assert.ok(helper.endsWith('.cmd') && helper.startsWith(parent), 'helper lives next to staging: ' + helper);
-        const script = fs.readFileSync(helper, 'utf8');
-        for (const expected of ['chcp 65001', 'tasklist /FI "PID eq 4321"', '/SILENT /SUPPRESSMSGBOXES /NORESTART', 'educationperfected-windows-x64-setup.exe', 'echo ok 2026.11.30', 'rmdir /s /q']) {
+        // The launcher is a short-lived PowerShell that Start-Process'es the
+        // real helper, so the helper survives the app closing.
+        assert.deepEqual(spawned[1][1].slice(0, 4), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand']);
+        const launch = Buffer.from(spawned[1][1][4], 'base64').toString('utf16le');
+        assert.ok(launch.startsWith('Start-Process -FilePath '), 'the launcher hands the helper to Start-Process');
+        const helper = fs.readdirSync(parent).find(name => name.endsWith('.ps1'));
+        assert.ok(helper, 'a PowerShell helper script was staged next to staging');
+        const script = fs.readFileSync(path.join(parent, helper), 'utf8');
+        for (const expected of ['\uFEFF', 'Set-Content -LiteralPath', 'Wait-Process -Id 4321', "'/SILENT','/SUPPRESSMSGBOXES','/NORESTART'", 'educationperfected-windows-x64-setup.exe', "'ok 2026.11.30'", "'failed app-still-running'", "'failed installer-exit-error'", 'Remove-Item -LiteralPath $staging']) {
             assert.ok(script.includes(expected), expected);
         }
         // The staged installer survived (helper-owned) and is the verified bytes.
-        const staged = path.join(helper.slice(0, -4), 'educationperfected-windows-x64-setup.exe');
+        const staged = path.join(parent, helper.slice(0, -4), 'educationperfected-windows-x64-setup.exe');
         assert.equal(fs.readFileSync(staged).toString(), 'fake installer payload');
         fs.rmSync(parent, { recursive: true, force: true });
         console.log('ok windows installer handoff');
     }
 
-    // The Windows helper refuses cmd-expandable paths.
-    for (const bad of [{ installer: 'a%b' }, { staging: 'a!b' }, { receipt: 'a%b' }]) {
-        assert.throws(() => appUpdate.windowsInstallerHelperScript({ installer: 'i', staging: 's', receipt: 'r', version: '2026.11.30', pid: 1, ...bad }), /% or !/);
+    // A helper that never acknowledges fails BEFORE the app closes: the
+    // failure shows on screen instead of the old silent close-then-nothing.
+    {
+        const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ep-app-update-test-'));
+        const plan = appUpdate.planAppUpdate({ method: 'setup-exe', arch: 'x64', currentVersion: '2026.11.21', releases: fullRelease('v2026.11.30', '2026.11.30') });
+        await assert.rejects(() => appUpdate.applyAppUpdate(plan, {
+            method: 'setup-exe', platform: 'win32', pid: 4321,
+            stagingParent: parent, receipt: path.join(parent, 'app-update-result.txt'),
+            fetchImpl: fakeFetch(fullRelease('v2026.11.30', '2026.11.30')),
+            spawnDetached: () => {},
+            waitReady: async () => { throw new Error('The installer helper did not become ready in time.'); },
+        }), /did not become ready/);
+        assert.equal(fs.readdirSync(parent).filter(name => name.startsWith('.educationperfected-app-update')).length, 0, 'staging is cleaned when the handoff fails');
+        fs.rmSync(parent, { recursive: true, force: true });
+        console.log('ok windows handoff failure is shown');
     }
+
+    // The Windows helper refuses a bogus process id and newline-injection paths.
     assert.throws(() => appUpdate.windowsInstallerHelperScript({ installer: 'i', staging: 's', receipt: 'r', version: '2026.11.30', pid: 0 }), /process id/);
+    assert.throws(() => appUpdate.windowsInstallerHelperScript({ installer: 'i', staging: 's', receipt: 'r\nBAD', version: '2026.11.30', pid: 1 }), /newlines/);
     console.log('ok windows helper path safety');
 
     // macOS: the verified pkg opens in the OS Installer; staging is cleaned
