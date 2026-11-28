@@ -1,8 +1,8 @@
 // Fixed-source builder with synthetic dependencies; no browser/archive/native build.
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.resolve(__dirname,'../packaging/build-development.js'),'utf8');
-(async()=>{
- for(const scenario of ['complete','required-missing','optional-missing','missing-notice','runtime-version','runtime-corrupt']) {
+const runBuildScenario=async scenario=>{
+ {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'ep-preflight-test-'));
   try {
    const packaging=path.join(root,'packaging'),browserDir=path.join(root,'chrome-synthetic'),out=path.join(root,'build','synthetic'),notices=path.join(out,'THIRD-PARTY-NOTICES');
@@ -50,7 +50,9 @@ const source=fs.readFileSync(path.resolve(__dirname,'../packaging/build-developm
    assert.equal(warnings.length,scenario==='missing-notice'?1:0);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
  }
- for(const scenario of ['arguments','custom-browser','missing-browser','wrong-directory','missing-browser-file']) {
+};
+const runRejectScenario=async scenario=>{
+ {
   let archived=0,bundled=0,spawned=0,noticesTouched=0;
   const moduleFixture={exports:{}};
   const load=id=>{
@@ -70,5 +72,9 @@ const source=fs.readFileSync(path.resolve(__dirname,'../packaging/build-developm
   await assert.rejects(moduleFixture.exports.buildDevelopment(target),expected);
   assert.equal(archived,0);assert.equal(bundled,0);assert.equal(spawned,0);assert.equal(noticesTouched,0);
  }
+};
+(async()=>{
+ for(const scenario of ['complete','required-missing','optional-missing','missing-notice','runtime-version','runtime-corrupt'])await runBuildScenario(scenario);
+ for(const scenario of ['arguments','custom-browser','missing-browser','wrong-directory','missing-browser-file'])await runRejectScenario(scenario);
  console.log('Builder preflight: notice inventory, dependency distinction and browser/output guards passed before archive/bundle/native execution (synthetic only).');
 })().catch(error=>{console.error(error);process.exitCode=1;});
