@@ -22,7 +22,7 @@ function installGapsFixture(config = {}) {
         ];
         comp.TextTemplate = 'Step 1 [7:Circumference] Step 2 [41:Diameter] Step 3 [88:Circumference] = pi x [52:Diameter]';
     }
-    const metadata = JSON.parse(JSON.stringify(comp));
+    const metadata = structuredClone(comp);
     if (config.keepExisting) { q.questionDef.Components.push(comp); } else { q.questionDef.Components = [comp]; }
     const state = { metadataInstance: metadata, gapIDtoIndex: { 41: 0, 7: 1, 88: 2 }, gapIndexesShown: [0,1], hintsShown: config.hints||['wrong','alpha','beta'],
         usersAnswers: {}, checkOptions: [], identifiedComponents: { baseComponents: {} } };

@@ -11,7 +11,7 @@ const {startWindowsUninstallHelper}=require('./uninstall-windows');
 
 const PACKAGE_NAME='educationperfected';
 // The only directories the .pkg installer records; recursive removal allowlist.
-const PKG_APP_DIRECTORIES=['/Applications/EducationPerfected.app'];
+const PKG_APP_DIRECTORIES=new Set(['/Applications/EducationPerfected.app']);
 
 async function confirmUninstall(input=process.stdin,output=process.stdout,program=null){
  if(!input.isTTY||!output.isTTY)throw new Error('Uninstall requires an interactive terminal');
@@ -113,7 +113,7 @@ function removalPlan(install,{platform,executable}){
    // manual removal, not a null argument to spawn. Recursive removal is
    // restricted to the one app bundle path the .pkg installer records: a
    // writable record must not turn uninstall into arbitrary sudo rm -rf.
-   return install.receipt?{kind:'pkg',files:ownedFiles,directories:(install.directories||[]).filter(directory=>PKG_APP_DIRECTORIES.includes(directory)),receipt:install.receipt,detail:'removes the installed files and the desktop app with sudo and forgets the installer receipt'}:null;
+   return install.receipt?{kind:'pkg',files:ownedFiles,directories:(install.directories||[]).filter(directory=>PKG_APP_DIRECTORIES.has(directory)),receipt:install.receipt,detail:'removes the installed files and the desktop app with sudo and forgets the installer receipt'}:null;
   default:
    return null;
  }

@@ -61,9 +61,9 @@ function installDropdownNumberBoxFixture(variant, numberBoxDefinition, textBoxIt
     const addDropdown = (i, answer) => {
         const id = 'dropdown-' + i;
         const options = [{ Description: 'wrong', Correct: 'false', Validity: 'true', SortOrder: 0 }, { Description: answer, Correct: 'true', Validity: 'true', SortOrder: 1 }];
-        const def = { ComponentTypeCode: 'DROPDOWN_COMPONENT', ComponentID: id, Marked: marked, Options: JSON.parse(JSON.stringify(options)), DefaultSelection: { Description: '', Correct: 'false', Validity: 'true', SortOrder: 0 } };
+        const def = { ComponentTypeCode: 'DROPDOWN_COMPONENT', ComponentID: id, Marked: marked, Options: structuredClone(options), DefaultSelection: { Description: '', Correct: 'false', Validity: 'true', SortOrder: 0 } };
         q.questionDef.Components.unshift(def);
-        const metadata = JSON.parse(JSON.stringify(def));
+        const metadata = structuredClone(def);
         const original = metadata.Options.concat();
         const blank = { Description: '', Correct: 'false', Validity: 'true', SortOrder: 0 };
         const shuffled = [blank, ...metadata.Options];

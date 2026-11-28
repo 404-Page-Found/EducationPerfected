@@ -38,8 +38,8 @@ function installDropdownFixture(count=5,variant){
     for(const [i,answer]of ['Radius','Circumference','Circumference','2','Radius'].slice(0,count).entries()){
         const id='dropdown-'+i,variable=variant==='variables',resolve=s=>variable?s.replaceAll('{n}','42'):s;
         const options=variable?[{Description:'{n} wrong',Correct:'false',Validity:'true',SortOrder:0},{Description:'{n} right',Correct:'true',Validity:'true',SortOrder:1}]:[{Description:'wrong',Correct:'false',Validity:'true',SortOrder:0},{Description:answer,Correct:'true',Validity:'true',SortOrder:1}];
-        const def={ComponentTypeCode:'DROPDOWN_COMPONENT',ComponentID:id,Marked:1,Options:JSON.parse(JSON.stringify(options)),DefaultSelection:{Description:'',Correct:'false',Validity:'true',SortOrder:0}};
-        q.questionDef.Components.unshift(def);const metadata=JSON.parse(JSON.stringify(def));
+        const def={ComponentTypeCode:'DROPDOWN_COMPONENT',ComponentID:id,Marked:1,Options:structuredClone(options),DefaultSelection:{Description:'',Correct:'false',Validity:'true',SortOrder:0}};
+        q.questionDef.Components.unshift(def);const metadata=structuredClone(def);
         for(const option of metadata.Options){option.Description=resolve(option.Description);option.Correct=resolve(option.Correct);}
         const original=metadata.Options.concat();
         const blank={Description:'',Correct:'false',Validity:'true',SortOrder:0};const shuffled=[blank,...metadata.Options];

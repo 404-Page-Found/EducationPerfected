@@ -31,7 +31,7 @@ function installWorkingFormulaFixture(variant, steps) {
     // state's metadata getter returns that clone, never the def object
     // itself. Model both exactly so an identity binding in the reader fails
     // here the way it does live.
-    const state = { componentID: def.ComponentID, metadataInstance: JSON.parse(JSON.stringify(def)) };
+    const state = { componentID: def.ComponentID, metadataInstance: structuredClone(def) };
     Object.defineProperty(state, 'metadata', { get() { return this.metadataInstance; } });
     // chunk606: the builder's visualElement is the FormulaInput template root
     // div.formula-component; div.formula-input is its inner editor container.
