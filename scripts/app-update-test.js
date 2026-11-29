@@ -27,7 +27,7 @@ function fakeFetch(releases) {
     };
 }
 
-// A release carrying every installer asset plus SHA256SUMS, like the Publish
+// A release carrying every installer asset plus SHA256SUMS, like the Release
 // workflow's bundle.
 function fullRelease(tag, version) {
     const installer = Buffer.from('fake installer payload');
