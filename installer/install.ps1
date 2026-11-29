@@ -1,9 +1,20 @@
 # EducationPerfected installer for Windows (PowerShell 5.1+).
 # Downloads educationperfected-windows-x64.exe plus SHA256SUMS from a release,
 # verifies the checksum, installs under %LOCALAPPDATA%\Programs, adds to user PATH.
-# Usage: powershell -File install.ps1 [-Version 2026.11.29]   (default: latest release)
-param([string]$Version = 'latest')
+# Usage: powershell -File install.ps1 [-Version 2026.11.29] [-AcceptDisclaimer]   (default: latest release)
+#   Pass -AcceptDisclaimer or set EP_ACCEPT_DISCLAIMER=1 to accept without prompting (for automation).
+param([string]$Version = 'latest', [switch]$AcceptDisclaimer)
 $ErrorActionPreference = 'Stop'
+# Disclaimer gate: shown before any download, install, or PATH side effect so
+# users can decline before anything changes. Automation passes -AcceptDisclaimer
+# or sets EP_ACCEPT_DISCLAIMER=1 (used by the Publish lane's end-to-end check).
+Write-Host 'Disclaimer (Last updated: 29 November 2026): independent hobby project, not affiliated with Education Perfect.'
+Write-Host 'Automating schoolwork can violate school or service rules and can be detected, marked wrong, or acted on. No warranty, no liability, no promise it keeps working. Students who choose to use this product do so at their own responsibility, and it is not recommended to use it for homework tasks. Use only where you have permission, on your own account, supervised, and at your own risk.'
+Write-Host 'Full text: https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md'
+if (-not $AcceptDisclaimer -and $env:EP_ACCEPT_DISCLAIMER -ne '1') {
+  $answer = Read-Host 'Do you accept the disclaimer? Type Y to continue or N to cancel'
+  if ($answer -notmatch '^(y|yes)$') { Write-Host 'Disclaimer declined; nothing was installed.'; exit 1 }
+}
 if ($Version -eq 'latest') {
   $base = if ($env:EP_INSTALL_BASE_URL) { $env:EP_INSTALL_BASE_URL } else { 'https://github.com/404-Page-Found/EducationPerfected/releases/latest/download' }
 } else {
@@ -57,6 +68,7 @@ try {
   }
   [ordered]@{ version = 1; method = 'install-ps1'; files = @($exePath, $recordPath); pathEntries = $recordedPathEntries } | ConvertTo-Json -Compress | Set-Content -Path $recordPath -Encoding ascii
   Write-Host "Verified and installed to $dest"
+  Write-Host 'Disclaimer accepted (Last updated: 29 November 2026). Full text: https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md'
   Write-Host 'Open a NEW terminal, then run: educationperfected setup'
 } finally {
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

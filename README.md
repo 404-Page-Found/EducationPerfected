@@ -11,7 +11,7 @@
 
 A continuation of [akioweh's archived project](https://github.com/akioweh/EducationPerfected), using Node.js and Puppeteer to automate supported Education Perfect language tasks. It is independent of Education Perfect and is not endorsed or supported by it.
 
-Automating schoolwork can breach school or service rules. Read the [disclaimer](docs/disclaimer.md) before using it. Compatibility and results are not guaranteed.
+Automating schoolwork can violate school or service rules. Read the [disclaimer](docs/disclaimer.md) before using it (Last updated: 29 November 2026): independent hobby project, not affiliated with Education Perfect. Automating schoolwork can violate school or service rules and can be detected, marked wrong, or acted on. No warranty, no liability, no promise it keeps working. Students who choose to use this product do so at their own responsibility, and it is not recommended to use it for homework tasks. Use only where you have permission, on your own account, supervised, and at your own risk. Compatibility and results are not guaranteed.
 
 ## Start here
 
@@ -90,7 +90,7 @@ Contributions are welcome: new features, bug fixes, anti-cheat bypass, or docume
 - **Release status:** [release/README.md](release/README.md) indexes the release gates and native validation.
 - **Downloadable stable release:** see [release/README.md](release/README.md#downloadable-stable-release-moved-from-readme). The policy is in [release/downloadable-beta-policy.md](release/downloadable-beta-policy.md).
 - **Packaged maintenance:** see [runtime storage and uninstall](release/runtime-storage.md). `uninstall` requires typed confirmation and keeps each item unless you choose otherwise. `update` uses published stable GitHub Releases with verified checksums. The desktop app keeps update reachable in App settings before startup and after a startup failure (disabled in a source or development copy, which keeps the terminal commands); uninstall the app from your OS or package manager (see [Uninstall](#uninstall)).
-- **Disclaimer:** read the [detailed disclaimer](docs/disclaimer.md) before use: automating schoolwork can breach school or service rules, and may be detected, marked wrong, or acted on. The software is provided as-is, at your own risk.
+- **Disclaimer (Last updated: 29 November 2026):** read the [detailed disclaimer](docs/disclaimer.md) before use: independent hobby project, not affiliated with Education Perfect. Automating schoolwork can violate school or service rules and can be detected, marked wrong, or acted on. No warranty, no liability, no promise it keeps working. Students who choose to use this product do so at their own responsibility, and it is not recommended to use it for homework tasks. Use only where you have permission, on your own account, supervised, and at your own risk. The software is provided as-is, at your own risk.
 
 
 ## Project history

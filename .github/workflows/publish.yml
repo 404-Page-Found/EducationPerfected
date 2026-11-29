@@ -238,7 +238,7 @@ jobs:
           cp "build/$CANDIDATE_TARGET-downloadable/educationperfected" "$dist/educationperfected-$CANDIDATE_TARGET"
           (cd "$dist" && sha256sum -- * > SHA256SUMS)
           home=$(mktemp -d)
-          EP_INSTALL_BASE_URL="file://$dist" HOME="$home" sh installer/install.sh test-version
+          EP_INSTALL_BASE_URL="file://$dist" EP_ACCEPT_DISCLAIMER=1 HOME="$home" sh installer/install.sh test-version
           "$home/.local/bin/educationperfected" version | head -1
       - name: Exercise the npm package end-to-end against the local candidate
         if: matrix.target == 'linux-x64'
@@ -260,6 +260,7 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 (Join-Path $dist 'educationperfected-windows-x64.exe')).Hash.ToLowerInvariant()
           "$hash  educationperfected-windows-x64.exe" | Set-Content (Join-Path $dist 'SHA256SUMS')
           $env:EP_INSTALL_BASE_URL = $dist
+          $env:EP_ACCEPT_DISCLAIMER = '1'
           & installer\install.ps1 -Version test-version
           $installed = Join-Path $env:LOCALAPPDATA 'Programs\EducationPerfected\educationperfected.exe'
           if (-not (Test-Path $installed)) { throw 'install.ps1 did not install the executable' }

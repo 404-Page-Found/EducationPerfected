@@ -1,5 +1,9 @@
 ; Per-user EducationPerfected installer for Windows. No administrator rights.
 ; Compiled by the Publish candidate lane with /DAppVersion, /DSourceExe and /DAppPayload (installer-compile-check compiles it with a stub on PRs).
+; Disclaimer acceptance: LicenseFile=disclaimer.txt shows the acceptance page on
+; interactive installs. Silent runs (/SILENT, used by the in-app updater) skip
+; wizard pages by Inno Setup design, so they reuse the acceptance from the
+; initial interactive install and do not re-prompt; see docs/install-and-update.md.
 [Setup]
 AppId={{5C0EDD47-9C42-5901-AF48-2393F39A36CD}
 AppName=EducationPerfected
@@ -16,6 +20,7 @@ WizardStyle=modern
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 UninstallDisplayName=EducationPerfected
+LicenseFile=disclaimer.txt
 SetupIconFile=..\branding\educationperfected.ico
 WizardImageFile=wizard-image.bmp
 WizardSmallImageFile=wizard-small.bmp
