@@ -69,7 +69,7 @@ Do not use EducationPerfected to:
 - submit work as your own when it was produced by automation, or help
   someone else do so;
 - use another person's account, device, or coursework, with or without
-  their permission where school or service rules forbid it;
+  their permission;
 - evade access controls, bans, rate limits, or anti-cheat measures beyond
   what the documented program behaviour already describes;
 - violate Education Perfect's terms or your school's policies in any

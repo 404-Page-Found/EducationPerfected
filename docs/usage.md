@@ -2,7 +2,7 @@
 
 [Documentation](README.md) / [Install and update](install-and-update.md)
 
-> Disclaimer: independent hobby project, not affiliated with Education Perfect. Automating schoolwork can breach school or service rules; use only where you have permission, on your own account, supervised, at your own risk. Full text: [disclaimer](disclaimer.md).
+> Disclaimer (Last updated: 29 November 2026): independent hobby project, not affiliated with Education Perfect. Automating schoolwork can violate school or service rules and can be detected, marked wrong, or acted on. No warranty, no liability, no promise it keeps working. Students who choose to use this product do so at their own responsibility, and it is not recommended to use it for homework tasks. Use only where you have permission, on your own account, supervised, and at your own risk. Full text: [disclaimer](disclaimer.md).
 
 ## Desktop app
 
