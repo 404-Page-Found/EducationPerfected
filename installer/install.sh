@@ -37,5 +37,8 @@ install -m 755 "$tmp/$asset" "$dest/educationperfected"
 # Install record: uninstall reads this to remove exactly what this install created.
 printf '%s\n' "{\"version\":1,\"method\":\"install-sh\",\"files\":[\"$dest/educationperfected\",\"$dest/educationperfected-install.json\"]}" > "$dest/educationperfected-install.json"
 echo "Verified and installed to $dest/educationperfected"
+echo "Disclaimer: independent hobby project, not affiliated with Education Perfect."
+echo "Automating schoolwork can breach school or service rules; use only where you have permission, on your own account, supervised, at your own risk."
+echo "Full text: docs/disclaimer.md in the repository."
 case ":$PATH:" in *":$dest:"*) ;; *) echo "Add $dest to your PATH to run it from anywhere.";; esac
 echo "Next: educationperfected setup"
