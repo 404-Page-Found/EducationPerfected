@@ -8,7 +8,7 @@ Choose the desktop app for an embedded browser and native controls, or the CLI f
 
 ### Installer (recommended)
 
-Installers are available in the published [v2026.11.22 release](https://github.com/404-Page-Found/EducationPerfected/releases/tag/v2026.11.22). The [Publish workflow](../.github/workflows/publish.yml) attaches them to the release. The gates in [release/README.md](../release/README.md) still apply.
+Installers are available in the published [v2026.11.22 release](https://github.com/404-Page-Found/EducationPerfected/releases/tag/v2026.11.22). The [Release workflow](../.github/workflows/release.yml) attaches them to the release. The gates in [release/README.md](../release/README.md) still apply.
 
 Choose the installer for your platform:
 

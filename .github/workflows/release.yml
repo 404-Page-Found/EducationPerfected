@@ -1,23 +1,28 @@
-name: Publish
+name: Release
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing EMPTY release tag (v<version>), draft or published, to build, verify and attach the release files to'
+        description: 'Release tag (v<version>) to build, verify and attach the release files to; the tag and an empty draft release are created on the run when missing'
         required: true
+        type: string
+      target:
+        description: 'Commit SHA or branch to tag and build from; defaults to the branch this run is started from'
+        required: false
         type: string
   release:
     types: [published]
 
-# One button from an empty release to verified, attached files. The commit
-# comes from the release itself - its tag, or its target (paste the full
-# commit SHA as the target; a branch target is resolved once, at run start) -
-# so main may move freely after the release is created; the build never
+# One button from a version tag to a verified, attached draft release. The
+# commit is resolved once, at run start - the target input, or the branch the
+# run is started from - so main may move freely afterwards; the build never
 # follows it.
-#  - workflow_dispatch (primary): the owner saves an EMPTY draft release
-#    (drafts fire no release events, a GitHub limitation, so the button is
-#    the only way to reach a draft), then runs this workflow with its tag.
-#    The verified files are attached to the draft and it STAYS a draft for
+#  - workflow_dispatch (primary): the owner runs this workflow with the
+#    release tag. The run creates the tag and a draft release with
+#    GitHub-generated notes when they do not exist yet, so no draft has to
+#    be saved by hand. An
+#    existing tag must name this run's commit and is never moved. The
+#    verified files are attached to the draft and it STAYS a draft for
 #    manual review and publication. A zero-asset PUBLISHED release is also
 #    accepted, so a failed publish-first run can be retried without deleting
 #    the release. Any release that already has assets is refused: remove
@@ -30,8 +35,10 @@ on:
 # validation lane, assembles the bundle byte-identical to the validated
 # candidates, and attaches it. The attached files are always the exact bytes
 # validated in this run, never a rebuild of other bytes.
-# This workflow never creates tags, never edits or publishes a release, and
-# never replaces or removes assets.
+# This workflow creates the tag and the draft release (with GitHub-generated
+# notes) on dispatch; it
+# never publishes a release, never moves a tag and never replaces or removes
+# assets. Reviewing or editing the generated notes and publishing stay manual.
 # npm publication is the last job and runs ONLY when the release is published
 # (never for a draft) and only after the release files are in place: the npm
 # package's postinstall downloads the platform binary from the release, so the
@@ -44,7 +51,7 @@ on:
 # Credentials: the NPM_TOKEN secret when set; otherwise OIDC trusted
 # publishing (npm CLI >= 11.5.1 auto-detects it), which is used only when the
 # NPM_TRUSTED_PUBLISHING repository variable is true - set it after trusted
-# publishing is configured on npmjs.com for this repo and publish.yml. With
+# publishing is configured on npmjs.com for this repo and release.yml. With
 # neither, the job fails BEFORE publishing with the setup steps; the first
 # publish needs NPM_TOKEN, because npmjs.com only offers trusted publishing
 # for a package that already exists. If it fails after the files were
@@ -53,7 +60,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: publish-release
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -61,7 +68,8 @@ jobs:
     permissions:
       actions: read
       # write, not read: draft releases are visible only with push access,
-      # and the draft-first flow resolves a draft. Nothing here pushes.
+      # and dispatch creates the tag and the draft release. Nothing is
+      # published.
       contents: write
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -78,19 +86,82 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
           EVENT: ${{ github.event_name }}
+          TARGET: ${{ inputs.target }}
         run: |
           set -euo pipefail
           version=${TAG#v}
           echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag must be v<three numeric parts>, got $TAG"; exit 1; }
+          gitapi="repos/$GITHUB_REPOSITORY/git"
+          # Dispatch resolves its commit once, now: the target input when given,
+          # otherwise the branch this run is started from. main moving later
+          # does not retarget this run. A release event skips this: its tag
+          # already names the commit, and is dereferenced below.
+          if [ "$EVENT" = workflow_dispatch ]; then
+            target=${TARGET:-$GITHUB_SHA}
+            if echo "$target" | grep -qE '^[0-9a-f]{40}$'; then
+              sha=$target
+            else
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq '.sha')
+            fi
+            echo "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "could not resolve a commit for $target"; exit 1; }
+            # Refuse a mistyped version before anything is created, so a bad
+            # tag never leaves a stray tag on the commit.
+            pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
+            [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
+            # The created draft keeps a branch target when one named the commit,
+            # so publishing it still reports the default branch to the release
+            # event (the browser-download contract checks it).
+            if [ -n "$TARGET" ] && ! echo "$TARGET" | grep -qE '^[0-9a-f]{40}$'; then
+              reltarget=$TARGET
+            elif [ -z "$TARGET" ]; then
+              reltarget=$GITHUB_REF_NAME
+            else
+              reltarget=$sha
+            fi
+          fi
+          # The tag is created on dispatch when it is missing. An existing tag
+          # names the commit - on dispatch it must match the resolved one - and
+          # is never moved. A published release's own tag always exists.
+          if refjson=$(gh api "$gitapi/ref/tags/$TAG" 2>ref-error.txt); then
+            ref=$(echo "$refjson" | jq -r .object.sha)
+            if [ "$(echo "$refjson" | jq -r .object.type)" = tag ]; then
+              tagsha=$(gh api "$gitapi/tags/$ref" --jq '.object.sha')
+            else
+              tagsha=$ref
+            fi
+            if [ "$EVENT" = workflow_dispatch ]; then
+              [ "$tagsha" = "$sha" ] || { echo "Tag $TAG already exists at $tagsha, not $sha; refusing to move it."; exit 1; }
+            fi
+            sha=$tagsha
+          elif grep -q 'Not Found' ref-error.txt; then
+            [ "$EVENT" = workflow_dispatch ] || { echo "Tag $TAG does not exist and a release event cannot create it."; exit 1; }
+            gh api "$gitapi/refs" -f ref="refs/tags/$TAG" -f sha="$sha" > /dev/null
+            echo "Created tag $TAG at $sha."
+          else
+            echo "Tag ref lookup failed for $TAG:"; cat ref-error.txt; exit 1
+          fi
+          # Package file names embed package.json's version; refuse a commit
+          # whose version is not this tag's version.
+          pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
+          [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
           # The by-tag release endpoint returns published releases only (404 for drafts),
           # and a draft is the primary path; list and match the tag instead.
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
           jq -s --arg t "$TAG" 'add | [.[] | select(.tag_name == $t)] | first' releases.json > release.json
-          [ "$(jq -r .id release.json)" != null ] || { echo "No release (draft or published) named $TAG. Save an EMPTY draft release with tag $TAG first, then run Publish."; exit 1; }
+          if [ "$(jq -r .id release.json)" = null ]; then
+            # No draft has to be saved by hand: dispatch creates the draft
+            # release the files are attached to, with GitHub-generated notes
+            # (the same content as the "Generate release notes" button).
+            [ "$EVENT" = workflow_dispatch ] || { echo "No release named $TAG."; exit 1; }
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$sha" --jq .body > notes.md
+            gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$reltarget" -f name="$TAG" -F body=@notes.md -F draft=true > /dev/null
+            gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
+            jq -s --arg t "$TAG" 'add | [.[] | select(.tag_name == $t)] | first' releases.json > release.json
+            echo "Created draft release $TAG at $sha with GitHub-generated notes; attach and publication stay manual."
+          fi
           draft=$(jq -r .draft release.json)
           echo "draft=$draft" >> "$GITHUB_OUTPUT"
           assets=$(jq '.assets | length' release.json)
-          target=$(jq -r .target_commitish release.json)
           if [ "$assets" -ne 0 ]; then
             if [ "$EVENT" = workflow_dispatch ]; then
               echo "Release $TAG already has $assets assets; remove them manually to re-attach."; exit 1
@@ -100,32 +171,6 @@ jobs:
             exit 0
           fi
           [ "$draft" = true ] || echo "Release $TAG is already published with zero assets; attaching the verified files to it."
-          gitapi="repos/$GITHUB_REPOSITORY/git"
-          if refjson=$(gh api "$gitapi/ref/tags/$TAG" 2>ref-error.txt); then
-            ref=$(echo "$refjson" | jq -r .object.sha)
-            if [ "$(echo "$refjson" | jq -r .object.type)" = tag ]; then
-              sha=$(gh api "$gitapi/tags/$ref" --jq '.object.sha')
-            else
-              sha=$ref
-            fi
-          elif grep -q 'Not Found' ref-error.txt; then
-            # A draft's new tag exists only after publication. The release's
-            # target names the intended commit: a full SHA is used verbatim,
-            # a branch name is resolved once, now. main moving later does not
-            # retarget this run.
-            if echo "$target" | grep -qE '^[0-9a-f]{40}$'; then
-              sha=$target
-            else
-              sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq '.sha')
-            fi
-          else
-            echo "Tag ref lookup failed for $TAG:"; cat ref-error.txt; exit 1
-          fi
-          echo "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "could not resolve a commit for $TAG"; exit 1; }
-          # Package file names embed package.json's version; refuse a commit
-          # whose version is not this tag's version.
-          pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
-          [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
           # No staged-bundle shortcut: this run always builds and validates from $sha.
           # The internal build label names the build, not a published version.
           echo "attach=true" >> "$GITHUB_OUTPUT"
@@ -530,12 +575,12 @@ jobs:
           if [ -n "${NPM_TOKEN:-}" ]; then
             echo "Publishing with the NPM_TOKEN secret."
           elif [ "${NPM_TRUSTED_PUBLISHING:-}" = "true" ]; then
-            echo "No NPM_TOKEN secret; using OIDC trusted publishing, enabled by the NPM_TRUSTED_PUBLISHING repository variable (must be configured on npmjs.com: package settings -> Trusted Publisher, 404-Page-Found / EducationPerfected / publish.yml, allowed to npm publish)."
+            echo "No NPM_TOKEN secret; using OIDC trusted publishing, enabled by the NPM_TRUSTED_PUBLISHING repository variable (must be configured on npmjs.com: package settings -> Trusted Publisher, 404-Page-Found / EducationPerfected / release.yml, allowed to npm publish)."
           else
-            echo "::error::No npm credentials. Add an NPM_TOKEN repository secret (npmjs.com -> Access Tokens -> Granular Access Token with Read and write on packages); the first publish needs it, because npmjs.com only offers trusted publishing for a package that already exists. Once trusted publishing IS configured for 404-Page-Found/EducationPerfected workflow publish.yml, set the NPM_TRUSTED_PUBLISHING repository variable to true instead. Then re-run this failed job."
+            echo "::error::No npm credentials. Add an NPM_TOKEN repository secret (npmjs.com -> Access Tokens -> Granular Access Token with Read and write on packages); the first publish needs it, because npmjs.com only offers trusted publishing for a package that already exists. Once trusted publishing IS configured for 404-Page-Found/EducationPerfected workflow release.yml, set the NPM_TRUSTED_PUBLISHING repository variable to true instead. Then re-run this failed job."
             exit 1
           fi
-      - name: Publish to the npm registry
+      - name: Release to the npm registry
         if: steps.registry.outputs.exists == 'false'
         working-directory: npm-dist
         run: |
@@ -545,7 +590,7 @@ jobs:
             printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > .npmrc
           fi
           if ! npm publish "educationperfected-$version.tgz" --access public --provenance; then
-            echo "::error::npm publish failed. The release files are already attached and stay attached; fix the npm credentials (NPM_TOKEN secret, or npmjs.com trusted publisher for 404-Page-Found/EducationPerfected workflow publish.yml) and use 'Re-run failed jobs' - only this job runs again."
+            echo "::error::npm publish failed. The release files are already attached and stay attached; fix the npm credentials (NPM_TOKEN secret, or npmjs.com trusted publisher for 404-Page-Found/EducationPerfected workflow release.yml) and use 'Re-run failed jobs' - only this job runs again."
             exit 1
           fi
           echo "Published educationperfected@$version to the npm registry."

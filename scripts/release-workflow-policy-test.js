@@ -1,18 +1,21 @@
 // Fixed repository workflow source only; no YAML execution or external actions.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'../.github/workflows/publish.yml'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../.github/workflows/release.yml'),'utf8');
 for(const required of [
- 'name: Publish','workflow_dispatch:','tag:','types: [published]','contents: write','actions: read',
+ 'name: Release','workflow_dispatch:','tag:','types: [published]','contents: write','actions: read',
  // Least privilege: nothing at top level; contents: write only where drafts or assets demand it.
  'permissions: {}',
- 'releases?per_page=100','--paginate','select(.tag_name == $t)','.draft','.assets | length','.target_commitish','Not Found',
+ 'releases?per_page=100','--paginate','select(.tag_name == $t)','.draft','.assets | length','GITHUB_REF_NAME','Not Found',
+ // Dispatch creates the tag and the empty draft release; neither is saved by hand.
+ 'gh api "$gitapi/refs" -f ref="refs/tags/$TAG" -f sha="$sha"','refusing to move it',
+ '-f tag_name="$TAG" -f target_commitish="$reltarget" -f name="$TAG" -F body=@notes.md -F draft=true','releases/generate-notes','Created draft release',
  'release-bundle-v',
  'sha256sum -c SHA256SUMS','20 payloads + SHA256SUMS','%{redirect_url}',
  'gh release upload "$TAG" -R "$GITHUB_REPOSITORY" -- *','Publication stays manual',
  'already has $assets assets; remove them manually to re-attach',
  'gained $assets assets since the run started; refusing to attach','leaving it untouched',
  // The release's own commit drives the build; a branch target is resolved once, never followed.
- 'main moving later does not','retarget this run','ref: ${{ needs.plan.outputs.sha }}',
+ 'main moving later','does not retarget this run','ref: ${{ needs.plan.outputs.sha }}',
  'package.json at $sha is version','GITHUB_SHA="$RESOLVED_SHA"',
  // Build path: five validated native candidates, byte-identical assembly.
  'build-downloadable','downloadable-candidate-','persist-credentials: false',
@@ -28,6 +31,7 @@ for(const required of [
  'Re-run failed jobs','--ignore-scripts npm@12.2.2','vars.NPM_TRUSTED_PUBLISHING',
 ])assert.ok(source.includes(required),required);
 assert.ok(!source.includes('not a draft; refusing'),'a zero-asset published release is accepted for recovery');
+assert.ok(!source.includes('Save an EMPTY draft release'),'dispatch creates the tag and the empty draft release; no manual draft step');
 assert.ok(!source.includes('release/release-notes-'),'release notes are GitHub-generated; no hand-written notes file is bundled');
 assert.ok(!source.includes('releases/tags/$TAG'),'the by-tag endpoint 404s on draft releases, the primary path; resolve via the releases list');
 assert.ok(!source.includes('releases/tags/'),'no release-by-tag lookups anywhere: drafts are invisible to that endpoint');
@@ -36,9 +40,9 @@ assert.ok(!source.includes('--clobber'),'never replaces assets');
 assert.doesNotMatch(source,/pull_request_target|git push|gh release create|gh release edit|gh release publish|gh release delete|types: \[created|softprops|ncipollo/);
 for(const line of source.split('\n'))if(line.includes('uses:'))assert.match(line,/\/[a-z0-9-]+@[a-f0-9]{40}(?:\s|$)/,'pinned action: '+line);
 const isccStep=source.split('      - name: Build the per-user Windows installer')[1].split('      - name:')[0];
-for(const define of ['/DAppVersion=$version','/DSourceExe=$src','/DAppPayload=$payload','/DOutputDir=$out'])assert.ok(isccStep.includes(define),'the Publish ISCC invocation passes every define installer/windows-setup.iss requires: '+define);
+for(const define of ['/DAppVersion=$version','/DSourceExe=$src','/DAppPayload=$payload','/DOutputDir=$out'])assert.ok(isccStep.includes(define),'the Release ISCC invocation passes every define installer/windows-setup.iss requires: '+define);
 for(const derivation of ['$root = (Get-Location).Path',String.raw`Join-Path $root 'installer\windows-setup.iss'`,"$out = Join-Path $root","$src = Join-Path $out","$payload = Join-Path $out"])assert.ok(isccStep.includes(derivation),'ISCC paths derive from the checkout root, never repo-relative: '+derivation);
 assert.doesNotMatch(isccStep,/\/D(SourceExe|AppPayload)=build\\/,'no repo-root-relative /D paths');
 assert.ok(source.indexOf('node scripts/beta-candidate.js build-downloadable')<source.indexOf('- name: Build the per-user Windows installer'),'the candidate build lays down app-payload before the installer compiles against it');
-assert.ok(require('../package.json').scripts['test:phase3'].includes('publish-workflow-policy-test.js'),'wired into test:phase3');
-console.log('Publish workflow: one button resolves the release commit, builds and validates from that commit, attaches only to zero-asset releases, refuses any release that has assets; never tags, edits or publishes. npm-publish then puts the byte-verified tarball on the registry once the release is live, skipping versions already published.');
+assert.ok(require('../package.json').scripts['test:phase3'].includes('release-workflow-policy-test.js'),'wired into test:phase3');
+console.log('Release workflow: one button resolves the release commit, creates the tag and the draft release with GitHub-generated notes when missing, builds and validates from that commit, attaches only to zero-asset releases, refuses any release that has assets; never moves a tag or publishes. npm-publish then puts the byte-verified tarball on the registry once the release is live, skipping versions already published.');

@@ -41,7 +41,7 @@ const installDelete = iss.split('[InstallDelete]')[1].split(/^\[/m)[0];
 assert.ok(installDelete.includes(String.raw`Type: files; Name: "{group}\EducationPerfected App.lnk"`), 'upgrades remove the old separate app shortcut');
 assert.ok(installDelete.includes(String.raw`Type: files; Name: "{group}\Uninstall EducationPerfected.lnk"`), 'upgrades remove the old Start-menu Uninstall shortcut');
 assert.ok(iss.includes(String.raw`ExpandConstant('{%APPDATA}\EducationPerfected')`), 'uninstall offers removing the pre-relocation desktop app data in %AppData%');
-const publish=fs.readFileSync(path.join(__dirname,'../.github/workflows/publish.yml'),'utf8');
+const publish=fs.readFileSync(path.join(__dirname,'../.github/workflows/release.yml'),'utf8');
 for(const required of [
  String.raw`Inno Setup 6\ISCC.exe`,"require('./package.json').version",'/DAppVersion','/DSourceExe',
  String.raw`installer\windows-setup.iss`,'educationperfected-windows-x64-setup.exe >> SHA256SUMS',
@@ -57,4 +57,4 @@ const bundles=publish.split('      - name: Upload validated downloadable candida
 assert.match(bundles,/educationperfected\*/,'candidate upload picks up the installer via glob');
 for(const required of ['windows-x64:educationperfected-windows-x64-setup.exe',' is not byte-identical to the validated candidate','20 payload files'])assert.ok(publish.includes(required),required);
 assert.ok(require('../package.json').scripts['test:phase3'].includes('windows-installer-policy-test.js'),'wired into test:phase3');
-console.log('Windows installer: per-user Inno Setup script, the Publish candidate lane builds, checksums and bundles it byte-identical, raw exe asset names unchanged.');
+console.log('Windows installer: per-user Inno Setup script, the Release candidate lane builds, checksums and bundles it byte-identical, raw exe asset names unchanged.');
