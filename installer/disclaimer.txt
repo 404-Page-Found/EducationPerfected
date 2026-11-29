@@ -1,13 +1,18 @@
 EducationPerfected — disclaimer acceptance (short notice).
 
+Last updated: 29 November 2026 — this notice matches docs/disclaimer.md.
+
 Independent hobby project, not affiliated with Education Perfect.
 Automating schoolwork can violate school or service rules and can be
 detected, marked wrong, or acted on. No warranty, no liability, no
-promise it keeps working. Not recommended for homework tasks. Use only
-where you have permission, on your own account, supervised, and at your
-own risk.
+promise it keeps working. Students who choose to use this product do so
+at their own responsibility, and it is not recommended to use it for
+homework tasks. Use only where you have permission, on your own
+account, supervised, and at your own risk.
 
 By installing or running this software you accept the full disclaimer
 in docs/disclaimer.md of the repository (also linked from the README
-and the release page). It is not legal advice. If you do not accept it,
-do not install or run the program.
+and the release page) and at
+https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md.
+It is not legal advice. If you do not accept it, do not install or run
+the program.
