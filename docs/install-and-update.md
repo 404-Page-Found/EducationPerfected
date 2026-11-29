@@ -33,7 +33,7 @@ Choose the installer for your platform:
 4. The `educationperfected` terminal command stays available for CLI use.
 
 **Other ways to install:**
-- **Install scripts:** download `install.ps1` (Windows) or `install.sh` (macOS/Linux) from the release. After checking the script, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1` in PowerShell (bypass applies only to that process) or `sh install.sh` in a terminal. Each script shows the disclaimer first and asks for acceptance before changing anything; pass `-AcceptDisclaimer` (PowerShell) / `--accept-disclaimer` (sh) or set `EP_ACCEPT_DISCLAIMER=1` to accept without prompting for automation. Follow the script's PATH instructions.
+- **Install scripts:** download `install.ps1` (Windows) or `install.sh` (macOS/Linux) from the release. After checking the script, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1` in PowerShell (bypass applies only to that process) or `sh install.sh` in a terminal. Each script shows the disclaimer first and asks for acceptance before changing anything; pass `-AcceptDisclaimer` (PowerShell) / `--accept-disclaimer` as the first argument (sh: `sh install.sh --accept-disclaimer [version]`) or set `EP_ACCEPT_DISCLAIMER=1` to accept without prompting for automation. Follow the script's PATH instructions.
 - **npm:** run `npm install -g --allow-scripts=educationperfected educationperfected` (requires Node.js). The `--allow-scripts` opt-in is needed on npm 12+; the postinstall downloads the platform binary and verifies it against the release's `SHA256SUMS`. See [npm/educationperfected/README.md](../npm/educationperfected/README.md) for the npm package.
 
 For the CLI-only install scripts or npm package, run `educationperfected setup`, then `educationperfected`. Desktop installer users do not need terminal setup. The install scripts and npm package verify the binary download against the release's `SHA256SUMS`; check manual downloads against it yourself.
@@ -57,7 +57,7 @@ For terminal use instead, run `npm run cli`. Puppeteer's install script normally
 
 ### Installed desktop app
 
-Use the update control in App settings. It verifies the download against the release checksums and hands off to the OS installer. Windows uses the setup installer, macOS opens the package installer, and Linux uses the package manager or shows the exact sudo command when desktop elevation is unavailable. The installer updates the app and CLI together. A source/development copy does not enable installed-app updates. The disclaimer is accepted once during the initial interactive install (which shows the acceptance page); silent update runs reuse that acceptance and do not re-prompt, because silent mode skips wizard pages by design.
+Use the update control in App settings. It verifies the download against the release checksums and hands off to the OS installer. Windows uses the setup installer, macOS opens the package installer, and Linux uses the package manager or shows the exact sudo command when desktop elevation is unavailable. The installer updates the app and CLI together. A source/development copy does not enable installed-app updates. On Windows, the disclaimer is accepted once during the initial interactive install (which shows the acceptance page); silent update runs reuse that acceptance and do not re-prompt, because silent mode skips wizard pages by design. macOS and Linux package installers do not present an acceptance page.
 
 ### Source ZIP or checkout
 

@@ -21,10 +21,10 @@ echo "Automating schoolwork can violate school or service rules and can be detec
 echo "Full text: https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md"
 if [ "$accept_disclaimer" -ne 1 ]; then
   printf 'Do you accept the disclaimer? Type Y to continue or N to cancel: '
-  read -r answer
+  read -r answer || answer=N
   case "$answer" in
     [Yy]|[Yy][Ee][Ss]) ;;
-    *) echo "Disclaimer declined; nothing was installed." >&2; exit 1;;
+    *) echo "Disclaimer declined; nothing was installed. Pass --accept-disclaimer or set EP_ACCEPT_DISCLAIMER=1 to accept without prompting." >&2; exit 1;;
   esac
 fi
 version=${1:-latest}
