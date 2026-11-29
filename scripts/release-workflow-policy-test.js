@@ -5,17 +5,17 @@ for(const required of [
  'name: Release','workflow_dispatch:','tag:','types: [published]','contents: write','actions: read',
  // Least privilege: nothing at top level; contents: write only where drafts or assets demand it.
  'permissions: {}',
- 'releases?per_page=100','--paginate','select(.tag_name == $t)','.draft','.assets | length','RELEASE_TARGET','Not Found',
+ 'releases?per_page=100','--paginate','select(.tag_name == $t)','.draft','.assets | length','GITHUB_REF_NAME','Not Found',
  // Dispatch creates the tag and the empty draft release; neither is saved by hand.
  'gh api "$gitapi/refs" -f ref="refs/tags/$TAG" -f sha="$sha"','refusing to move it',
- '-f tag_name="$TAG" -f target_commitish="$sha" -f name="$TAG" -F body=@notes.md -F draft=true','releases/generate-notes','Created draft release',
+ '-f tag_name="$TAG" -f target_commitish="$reltarget" -f name="$TAG" -F body=@notes.md -F draft=true','releases/generate-notes','Created draft release',
  'release-bundle-v',
  'sha256sum -c SHA256SUMS','20 payloads + SHA256SUMS','%{redirect_url}',
  'gh release upload "$TAG" -R "$GITHUB_REPOSITORY" -- *','Publication stays manual',
  'already has $assets assets; remove them manually to re-attach',
  'gained $assets assets since the run started; refusing to attach','leaving it untouched',
  // The release's own commit drives the build; a branch target is resolved once, never followed.
- 'main moving later does not','retarget this run','ref: ${{ needs.plan.outputs.sha }}',
+ 'main moving later','does not retarget this run','ref: ${{ needs.plan.outputs.sha }}',
  'package.json at $sha is version','GITHUB_SHA="$RESOLVED_SHA"',
  // Build path: five validated native candidates, byte-identical assembly.
  'build-downloadable','downloadable-candidate-','persist-credentials: false',

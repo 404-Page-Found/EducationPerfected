@@ -38,7 +38,7 @@ on:
 # This workflow creates the tag and the draft release (with GitHub-generated
 # notes) on dispatch; it
 # never publishes a release, never moves a tag and never replaces or removes
-# assets. Reviewing, generating notes and publishing stay manual.
+# assets. Reviewing or editing the generated notes and publishing stay manual.
 # npm publication is the last job and runs ONLY when the release is published
 # (never for a draft) and only after the release files are in place: the npm
 # package's postinstall downloads the platform binary from the release, so the
@@ -87,33 +87,37 @@ jobs:
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
           EVENT: ${{ github.event_name }}
           TARGET: ${{ inputs.target }}
-          RELEASE_TARGET: ${{ github.event.release.target_commitish }}
         run: |
           set -euo pipefail
           version=${TAG#v}
           echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag must be v<three numeric parts>, got $TAG"; exit 1; }
-          # The commit is resolved once, now: the target input when given,
-          # otherwise the ref this run was started from (a published-release
-          # event uses the release's own target). main moving later does not
-          # retarget this run.
+          gitapi="repos/$GITHUB_REPOSITORY/git"
+          # Dispatch resolves its commit once, now: the target input when given,
+          # otherwise the branch this run is started from. main moving later
+          # does not retarget this run. A release event skips this: its tag
+          # already names the commit, and is dereferenced below.
           if [ "$EVENT" = workflow_dispatch ]; then
             target=${TARGET:-$GITHUB_SHA}
-          else
-            target=$RELEASE_TARGET
+            if echo "$target" | grep -qE '^[0-9a-f]{40}$'; then
+              sha=$target
+            else
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq '.sha')
+            fi
+            echo "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "could not resolve a commit for $target"; exit 1; }
+            # The created draft keeps a branch target when one named the commit,
+            # so publishing it still reports the default branch to the release
+            # event (the browser-download contract checks it).
+            if [ -n "$TARGET" ] && ! echo "$TARGET" | grep -qE '^[0-9a-f]{40}$'; then
+              reltarget=$TARGET
+            elif [ -z "$TARGET" ]; then
+              reltarget=$GITHUB_REF_NAME
+            else
+              reltarget=$sha
+            fi
           fi
-          if echo "$target" | grep -qE '^[0-9a-f]{40}$'; then
-            sha=$target
-          else
-            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq '.sha')
-          fi
-          echo "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "could not resolve a commit for $target"; exit 1; }
-          # Package file names embed package.json's version; refuse a commit
-          # whose version is not this tag's version.
-          pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
-          [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
-          gitapi="repos/$GITHUB_REPOSITORY/git"
           # The tag is created on dispatch when it is missing. An existing tag
-          # must name this run's commit; it is never moved to another one.
+          # names the commit - on dispatch it must match the resolved one - and
+          # is never moved. A published release's own tag always exists.
           if refjson=$(gh api "$gitapi/ref/tags/$TAG" 2>ref-error.txt); then
             ref=$(echo "$refjson" | jq -r .object.sha)
             if [ "$(echo "$refjson" | jq -r .object.type)" = tag ]; then
@@ -121,7 +125,10 @@ jobs:
             else
               tagsha=$ref
             fi
-            [ "$tagsha" = "$sha" ] || { echo "Tag $TAG already exists at $tagsha, not $sha; refusing to move it."; exit 1; }
+            if [ "$EVENT" = workflow_dispatch ]; then
+              [ "$tagsha" = "$sha" ] || { echo "Tag $TAG already exists at $tagsha, not $sha; refusing to move it."; exit 1; }
+            fi
+            sha=$tagsha
           elif grep -q 'Not Found' ref-error.txt; then
             [ "$EVENT" = workflow_dispatch ] || { echo "Tag $TAG does not exist and a release event cannot create it."; exit 1; }
             gh api "$gitapi/refs" -f ref="refs/tags/$TAG" -f sha="$sha" > /dev/null
@@ -129,6 +136,10 @@ jobs:
           else
             echo "Tag ref lookup failed for $TAG:"; cat ref-error.txt; exit 1
           fi
+          # Package file names embed package.json's version; refuse a commit
+          # whose version is not this tag's version.
+          pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
+          [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
           # The by-tag release endpoint returns published releases only (404 for drafts),
           # and a draft is the primary path; list and match the tag instead.
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
@@ -139,7 +150,7 @@ jobs:
             # (the same content as the "Generate release notes" button).
             [ "$EVENT" = workflow_dispatch ] || { echo "No release named $TAG."; exit 1; }
             gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$sha" --jq .body > notes.md
-            gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$sha" -f name="$TAG" -F body=@notes.md -F draft=true > /dev/null
+            gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$reltarget" -f name="$TAG" -F body=@notes.md -F draft=true > /dev/null
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
             jq -s --arg t "$TAG" 'add | [.[] | select(.tag_name == $t)] | first' releases.json > release.json
             echo "Created draft release $TAG at $sha with GitHub-generated notes; attach and publication stay manual."
