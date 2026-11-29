@@ -104,6 +104,10 @@ jobs:
               sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq '.sha')
             fi
             echo "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "could not resolve a commit for $target"; exit 1; }
+            # Refuse a mistyped version before anything is created, so a bad
+            # tag never leaves a stray tag on the commit.
+            pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
+            [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
             # The created draft keeps a branch target when one named the commit,
             # so publishing it still reports the default branch to the release
             # event (the browser-download contract checks it).
