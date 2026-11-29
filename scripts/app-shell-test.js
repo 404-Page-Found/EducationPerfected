@@ -191,7 +191,7 @@ async function main() {
     assert.doesNotMatch(html, /http-equiv="Content-Security-Policy"/);
     assert.match(RENDERER_CSP, /^default-src 'self'; script-src 'self'; /);
     assert.doesNotMatch(RENDERER_CSP.split('; ').find(d => d.startsWith('script-src')), /unsafe/);
-    assert.doesNotMatch(html, /(src|href)\s*=\s*["']https?:\/\//i);
+    assert.doesNotMatch(html, /\b(?:src|href|srcset|poster|data|manifest)\s*=\s*(?:"[^"]*https?:\/\/|'[^']*https?:\/\/|[^\s>]*https?:\/\/)/i);
     assert.doesNotMatch(html, /url\(\s*['"]?https?:\/\//i);
     console.log('ok renderer sources and CSP');
 
