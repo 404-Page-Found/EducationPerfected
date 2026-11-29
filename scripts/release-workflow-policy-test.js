@@ -8,7 +8,7 @@ for(const required of [
  'releases?per_page=100','--paginate','select(.tag_name == $t)','.draft','.assets | length','RELEASE_TARGET','Not Found',
  // Dispatch creates the tag and the empty draft release; neither is saved by hand.
  'gh api "$gitapi/refs" -f ref="refs/tags/$TAG" -f sha="$sha"','refusing to move it',
- '-f tag_name="$TAG" -f target_commitish="$sha" -f name="$TAG" -F draft=true','Created empty draft release',
+ '-f tag_name="$TAG" -f target_commitish="$sha" -f name="$TAG" -F body=@notes.md -F draft=true','releases/generate-notes','Created draft release',
  'release-bundle-v',
  'sha256sum -c SHA256SUMS','20 payloads + SHA256SUMS','%{redirect_url}',
  'gh release upload "$TAG" -R "$GITHUB_REPOSITORY" -- *','Publication stays manual',
@@ -45,4 +45,4 @@ for(const derivation of ['$root = (Get-Location).Path',String.raw`Join-Path $roo
 assert.doesNotMatch(isccStep,/\/D(SourceExe|AppPayload)=build\\/,'no repo-root-relative /D paths');
 assert.ok(source.indexOf('node scripts/beta-candidate.js build-downloadable')<source.indexOf('- name: Build the per-user Windows installer'),'the candidate build lays down app-payload before the installer compiles against it');
 assert.ok(require('../package.json').scripts['test:phase3'].includes('release-workflow-policy-test.js'),'wired into test:phase3');
-console.log('Release workflow: one button resolves the release commit, creates the tag and the empty draft release when missing, builds and validates from that commit, attaches only to zero-asset releases, refuses any release that has assets; never moves a tag or publishes. npm-publish then puts the byte-verified tarball on the registry once the release is live, skipping versions already published.');
+console.log('Release workflow: one button resolves the release commit, creates the tag and the draft release with GitHub-generated notes when missing, builds and validates from that commit, attaches only to zero-asset releases, refuses any release that has assets; never moves a tag or publishes. npm-publish then puts the byte-verified tarball on the registry once the release is live, skipping versions already published.');

@@ -18,8 +18,9 @@ on:
 # run is started from - so main may move freely afterwards; the build never
 # follows it.
 #  - workflow_dispatch (primary): the owner runs this workflow with the
-#    release tag. The run creates the tag and an EMPTY draft release for it
-#    when they do not exist yet, so no draft has to be saved by hand. An
+#    release tag. The run creates the tag and a draft release with
+#    GitHub-generated notes when they do not exist yet, so no draft has to
+#    be saved by hand. An
 #    existing tag must name this run's commit and is never moved. The
 #    verified files are attached to the draft and it STAYS a draft for
 #    manual review and publication. A zero-asset PUBLISHED release is also
@@ -34,7 +35,8 @@ on:
 # validation lane, assembles the bundle byte-identical to the validated
 # candidates, and attaches it. The attached files are always the exact bytes
 # validated in this run, never a rebuild of other bytes.
-# This workflow creates the tag and the empty draft release on dispatch; it
+# This workflow creates the tag and the draft release (with GitHub-generated
+# notes) on dispatch; it
 # never publishes a release, never moves a tag and never replaces or removes
 # assets. Reviewing, generating notes and publishing stay manual.
 # npm publication is the last job and runs ONLY when the release is published
@@ -66,7 +68,7 @@ jobs:
     permissions:
       actions: read
       # write, not read: draft releases are visible only with push access,
-      # and dispatch creates the tag and the empty draft release. Nothing is
+      # and dispatch creates the tag and the draft release. Nothing is
       # published.
       contents: write
     runs-on: ubuntu-22.04
@@ -132,13 +134,15 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
           jq -s --arg t "$TAG" 'add | [.[] | select(.tag_name == $t)] | first' releases.json > release.json
           if [ "$(jq -r .id release.json)" = null ]; then
-            # No draft has to be saved by hand: dispatch creates the EMPTY
-            # draft release the files are attached to.
+            # No draft has to be saved by hand: dispatch creates the draft
+            # release the files are attached to, with GitHub-generated notes
+            # (the same content as the "Generate release notes" button).
             [ "$EVENT" = workflow_dispatch ] || { echo "No release named $TAG."; exit 1; }
-            gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$sha" -f name="$TAG" -F draft=true > /dev/null
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$sha" --jq .body > notes.md
+            gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$sha" -f name="$TAG" -F body=@notes.md -F draft=true > /dev/null
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
             jq -s --arg t "$TAG" 'add | [.[] | select(.tag_name == $t)] | first' releases.json > release.json
-            echo "Created empty draft release $TAG at $sha; attach and publication stay manual."
+            echo "Created draft release $TAG at $sha with GitHub-generated notes; attach and publication stay manual."
           fi
           draft=$(jq -r .draft release.json)
           echo "draft=$draft" >> "$GITHUB_OUTPUT"
