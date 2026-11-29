@@ -5,7 +5,7 @@ const { diagnostic } = require('../lib/diagnostics');
 
 async function runCli({ input = process.stdin, output = process.stdout, launch = launchProgram, onBrowserClosed = () => {}, accuracy = {} } = {}) {
     output.write('Opening EducationPerfected. Finish sign-in in the browser.\n');
-    output.write('Independent hobby project, not affiliated with Education Perfect. Automating schoolwork can breach school or service rules; use only where you have permission, on your own account, supervised. See docs/disclaimer.md.\n');
+    output.write('Disclaimer (Last updated: 29 November 2026): independent hobby project, not affiliated with Education Perfect. Automating schoolwork can violate school or service rules and can be detected, marked wrong, or acted on. No warranty, no liability, no promise it keeps working. Students who choose to use this product do so at their own responsibility, and it is not recommended to use it for homework tasks. Use only where you have permission, on your own account, supervised, and at your own risk. See docs/disclaimer.md.\n');
     let terminal = null, controls = null, pendingApproval = null, quitPromise = null;
     const quit = () => {
         if (pendingApproval) { pendingApproval.resolve(false); pendingApproval = null; }

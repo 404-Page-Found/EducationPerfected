@@ -19,11 +19,12 @@ This license does not grant permission to use Education Perfect's services or
 access them automatically. Service use may be subject to
 [Education Perfect's terms of service](https://www.educationperfect.com/).
 
-Please read the [detailed disclaimer](../docs/disclaimer.md) before use: independent hobby project, not affiliated with Education Perfect. Automating
-schoolwork can breach school or service rules, and may be detected, marked
-wrong, or acted on. Students who choose to use this product do so at their own
+Please read the [detailed disclaimer](../docs/disclaimer.md) before use (Last updated: 29 November 2026): independent hobby project, not affiliated with Education Perfect. Automating
+schoolwork can violate school or service rules and can be detected, marked
+wrong, or acted on. No warranty, no liability, no promise it keeps working.
+Students who choose to use this product do so at their own
 responsibility, and it is not recommended to use it for homework tasks. Use only
-where you have permission, on your own account, supervised.
+where you have permission, on your own account, supervised, and at your own risk.
 The software is provided as-is, at your own risk.
 
 
