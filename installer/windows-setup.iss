@@ -16,6 +16,7 @@ WizardStyle=modern
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 UninstallDisplayName=EducationPerfected
+LicenseFile=disclaimer.txt
 SetupIconFile=..\branding\educationperfected.ico
 WizardImageFile=wizard-image.bmp
 WizardSmallImageFile=wizard-small.bmp

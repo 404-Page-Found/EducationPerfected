@@ -4,6 +4,8 @@
 
 Choose the desktop app for an embedded browser and native controls, or the CLI for terminal commands and a separate browser. Current `main` can include fixes not yet in a published release. Read the release notes for the version you download.
 
+> Disclaimer: independent hobby project, not affiliated with Education Perfect. Automating schoolwork can breach school or service rules; use only where you have permission, on your own account, supervised, at your own risk. Full text: [disclaimer](disclaimer.md).
+
 ## Installation
 
 ### Installer (recommended)

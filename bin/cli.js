@@ -27,6 +27,7 @@ async function handleApproval(request, line, command, { output, quit, print }) {
 }
 async function runCli({ input = process.stdin, output = process.stdout, launch = launchProgram, onBrowserClosed = () => {}, accuracy = {} } = {}) {
     output.write('Opening EducationPerfected. Finish sign-in in the browser.\n');
+    output.write('Independent hobby project, not affiliated with Education Perfect. Automating schoolwork can breach school or service rules; use only where you have permission, on your own account, supervised. See docs/disclaimer.md.\n');
     let terminal = null, controls = null, pendingApproval = null, quitPromise = null;
     const quit = () => {
         if (pendingApproval) { pendingApproval.resolve(false); pendingApproval = null; }

@@ -57,6 +57,9 @@ try {
   }
   [ordered]@{ version = 1; method = 'install-ps1'; files = @($exePath, $recordPath); pathEntries = $recordedPathEntries } | ConvertTo-Json -Compress | Set-Content -Path $recordPath -Encoding ascii
   Write-Host "Verified and installed to $dest"
+  Write-Host 'Disclaimer: independent hobby project, not affiliated with Education Perfect.'
+  Write-Host 'Automating schoolwork can breach school or service rules; use only where you have permission, on your own account, supervised, at your own risk.'
+  Write-Host 'Full text: docs/disclaimer.md in the repository.'
   Write-Host 'Open a NEW terminal, then run: educationperfected setup'
 } finally {
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

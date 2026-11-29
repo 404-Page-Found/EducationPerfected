@@ -2,6 +2,8 @@
 
 [Documentation](README.md) / [Install and update](install-and-update.md)
 
+> Disclaimer: independent hobby project, not affiliated with Education Perfect. Automating schoolwork can breach school or service rules; use only where you have permission, on your own account, supervised, at your own risk. Full text: [disclaimer](disclaimer.md).
+
 ## Desktop app
 
 Open EducationPerfected from the Start menu on Windows, Applications on macOS, or the application menu on Linux. For a source ZIP or checkout, run `npm run app` after `npm ci`.
