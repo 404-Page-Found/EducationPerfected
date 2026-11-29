@@ -16,4 +16,9 @@ This package installs the command line only. The desktop app comes with the
 per-OS installers (Windows setup exe, macOS .pkg, Linux .deb/.rpm) attached
 to the same releases.
 
+Disclaimer: independent hobby project, not affiliated with Education Perfect.
+Automating schoolwork can breach school or service rules; use only where you
+have permission, on your own account, supervised, at your own risk. Full text:
+https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md
+
 Source and releases: https://github.com/404-Page-Found/EducationPerfected

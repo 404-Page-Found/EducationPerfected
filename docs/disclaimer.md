@@ -1,9 +1,21 @@
 # Disclaimer — please read before use
 
-This page explains the risks and responsibilities of using EducationPerfected.
-It is not legal advice. If you do not accept these points, do not use the program.
+Last updated: 29 November 2026. This page explains the risks and
+responsibilities of using EducationPerfected. It is not legal advice.
+By downloading, installing, or running the program you accept this
+disclaimer. If you do not accept it, do not use the program.
 
-## 1. What this software does
+## 1. Acceptance
+
+Use of EducationPerfected means you have read this page, the
+[LICENSE](../LICENSE) scope note, and
+[release/license-and-rights.md](../release/license-and-rights.md), and you
+accept responsibility for how you use the software. Rules change: your
+school, teacher instructions, and Education Perfect's terms can change at
+any time, so re-check them before each use rather than relying on a past
+decision.
+
+## 2. What this software does
 
 EducationPerfected automates answers on Education Perfect, including
 filling, selecting, and submitting answers on your behalf, and working
@@ -17,7 +29,7 @@ behave differently after Education Perfect changes. See the README's
 status and known limitations, and the [changelog](../CHANGELOG.md), for
 what is currently claimed to work.
 
-## 2. No affiliation with Education Perfect
+## 3. No affiliation with Education Perfect
 
 This project is an independent continuation of an archived hobby
 project. It is not made, endorsed, supported, or approved by Education
@@ -28,7 +40,7 @@ Nothing here grants permission to use Education Perfect's services or
 to access them automatically. Service use may be subject to
 [Education Perfect's terms of service](https://www.educationperfect.com/).
 
-## 3. School rules and service rules are your responsibility
+## 4. Permission rule: use only where allowed
 
 Automated answering may breach some or all of:
 
@@ -36,9 +48,7 @@ Automated answering may breach some or all of:
 - your teacher's instructions for a particular task;
 - Education Perfect's terms or usage rules for your account.
 
-Only you can check whether a given use is allowed. Students who choose
-to use this product do so at their own responsibility, and it is not
-recommended to use it for homework tasks. When in doubt:
+Only you can check whether a given use is allowed. When in doubt:
 
 - ask your teacher or school before running automation on assigned,
   graded, or timed work;
@@ -50,7 +60,25 @@ recommended to use it for homework tasks. When in doubt:
 Self-test or practice work is not risk-free either: completed work,
 points, timing, and attempts can remain visible to teachers.
 
-## 4. Detection, grading, and account consequences
+## 5. Prohibited uses
+
+Do not use EducationPerfected to:
+
+- complete graded, assigned, or timed work without the teacher's
+  permission for that task;
+- submit work as your own when it was produced by automation, or help
+  someone else do so;
+- use another person's account, device, or coursework, with or without
+  their permission where school or service rules forbid it;
+- evade access controls, bans, rate limits, or anti-cheat measures beyond
+  what the documented program behaviour already describes;
+- violate Education Perfect's terms or your school's policies in any
+  other way.
+
+Impersonation, account sharing, and circumvention remain your
+responsibility even when the program technically allows them.
+
+## 6. Detection, grading, and account consequences
 
 There is no promise that automation is undetectable, correct, or safe
 for your marks or account. In particular:
@@ -79,23 +107,22 @@ You accept the risk of lost marks, redone work, disciplinary action,
 restricted access, or account consequences if you use automation where
 it is not permitted, or if anything goes wrong while it runs.
 
-## 5. No warranty; use at your own risk
+## 7. Technical limits, irreversibility, and supervision
 
-The code and documentation are provided "as is", without warranty of
-any kind, including merchantability, fitness for a particular purpose,
-and non-infringement, as stated in the [LICENSE](../LICENSE). To the
-extent permitted by law, the contributors are not liable for claims,
-damages, or other liability arising from the software or its use,
-including school, grading, or account outcomes, or for reliance on
-dated verification claims after the service changes.
+Capabilities are bounded and dated: word-to-word tasks have end-to-end
+live runs, other types have bounded live checks or synthetic coverage
+only, and Dash has no end-to-end live verification (see the support
+table and verification log). Synthetic tests do not prove live or
+cross-platform compatibility.
 
 Run the program only in a way you are prepared to explain and accept
 responsibility for. Supervise it while it runs: do not leave graded
 automation unattended, navigate away mid-question, or hand a supervised
 validation step to someone else without fresh permission where the docs
-require it.
+require it. A submitted or autosaved answer cannot be recalled by
+stopping the program afterwards.
 
-## 6. Credentials and privacy
+## 8. Credentials and privacy
 
 - Auto-login only fills Education Perfect's own username/password form.
   School SSO, Google, Microsoft, Clever, and any CAPTCHA must be
@@ -114,7 +141,35 @@ require it.
   you trust, and redact option text, values, selections, and anything
   sensitive first.
 
-## 7. License and distribution limits
+## 9. Security and operational risks
+
+Automation drives a real browser session as you. A bundled or
+downloaded browser, a checksum-verified update, or a service change can
+still break a run, leave a partial answer, or leave traces (history,
+timing, saved answers, reports) visible to your school or the service.
+
+- Check every download against the release's `SHA256SUMS` before running
+  it, as the install guides describe.
+- Keep the OS, Node.js (source runs), and the program itself reasonably
+  up to date, and expect breakage after Education Perfect changes.
+- Back up schoolwork you care about. Do not run automation on a device,
+  account, or network where you cannot accept these outcomes.
+
+## 10. No warranty, no liability, no maintenance promise
+
+The code and documentation are provided "as is", without warranty of
+any kind, including merchantability, fitness for a particular purpose,
+and non-infringement, as stated in the [LICENSE](../LICENSE). To the
+extent permitted by law, the contributors are not liable for claims,
+damages, or other liability arising from the software or its use,
+including school, grading, or account outcomes, or for reliance on
+dated verification claims after the service changes.
+
+This is a hobby project with no promise of support, fixes, updates, or
+continued working. Releases may stop, and a working setup may stop
+working without notice.
+
+## 11. License and distribution limits
 
 The [MIT license](../LICENSE) in this repository applies only to
 contributions whose rights holders have authorized that grant; it does
@@ -126,7 +181,9 @@ described under `release/` remain unchanged by this page.
 
 Do not distribute a binary without its notices or before completing the
 project's rights, licensing, browser-redistribution, signing, and
-release checks.
+release checks. Service and browser vendors' terms (Education Perfect,
+Google Chrome for Testing) apply to their own software and services on
+top of this page.
 
 ## Short version
 
@@ -136,4 +193,4 @@ detected, marked wrong, or acted on. No warranty, no liability, no
 promise it keeps working. Students who choose to use this product do so
 at their own responsibility, and it is not recommended to use it for
 homework tasks. Use only where you have permission, on your
-own account, and at your own risk.
+own account, supervised, and at your own risk.
