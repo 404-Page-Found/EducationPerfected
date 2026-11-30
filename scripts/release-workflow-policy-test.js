@@ -31,7 +31,7 @@ for(const required of [
  'Re-run failed jobs','--ignore-scripts npm@12.2.2','vars.NPM_TRUSTED_PUBLISHING',
 ])assert.ok(source.includes(required),required);
 const dispatch=source.split('workflow_dispatch:')[1].split('\n  release:')[0];
-assert.doesNotMatch(dispatch,/^\s+target:/m,'dispatch has no target input');
+assert.ok(!dispatch.split('\n').some(line=>line.trimStart().startsWith('target:')),'dispatch has no target input');
 assert.ok(!source.includes('inputs.target'),'dispatch target always comes from the selected branch');
 assert.ok(source.includes('sha=$GITHUB_SHA'),'dispatch resolves the selected branch commit once at run start');
 assert.ok(source.includes('reltarget=$GITHUB_REF_NAME'),'draft release retains the selected branch name');
