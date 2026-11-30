@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v2026.11.30
+
+Full PR list: [v2026.11.29...v2026.11.30](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.11.29...v2026.11.30).
 
 - Windows in-app update handoff: the installer helper now launches the same way the proven uninstall helper does (an independent hidden PowerShell console created with Start-Process, acknowledged before the app closes). Previously the app closed for the update while the helper was still a plain child of it, so the helper could die with the app without a trace: the app closed, no installer ran, and no receipt was written. A handoff that cannot start now fails on screen before the app closes instead of silently doing nothing. Once the helper acknowledges, both the app and CLI installer paths write an "installer-started" receipt, so a helper that dies afterwards still leaves a trace on the next launch instead of looking like nothing happened.
 - Desktop app update check freshness: the installed app now re-checks for a new release every 15 minutes while it is open and the "Up to date" line shows when the check last ran, instead of keeping the one quiet check per app launch. A release published while the app was already open previously never surfaced until a restart or a manual click.
