@@ -3,20 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (v<version>) to build, verify and attach the release files to; the tag and an empty draft release are created on the run when missing'
+        description: 'Version tag to release'
         required: true
-        type: string
-      target:
-        description: 'Commit SHA or branch to tag and build from; defaults to the branch this run is started from'
-        required: false
         type: string
   release:
     types: [published]
 
 # One button from a version tag to a verified, attached draft release. The
-# commit is resolved once, at run start - the target input, or the branch the
-# run is started from - so main may move freely afterwards; the build never
-# follows it.
+# commit is resolved once, at run start, from the selected branch; main may
+# move freely afterwards without changing this run's build.
 #  - workflow_dispatch (primary): the owner runs this workflow with the
 #    release tag. The run creates the tag and a draft release with
 #    GitHub-generated notes when they do not exist yet, so no draft has to
@@ -86,38 +81,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
           EVENT: ${{ github.event_name }}
-          TARGET: ${{ inputs.target }}
         run: |
           set -euo pipefail
           version=${TAG#v}
           echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag must be v<three numeric parts>, got $TAG"; exit 1; }
           gitapi="repos/$GITHUB_REPOSITORY/git"
-          # Dispatch resolves its commit once, now: the target input when given,
-          # otherwise the branch this run is started from. main moving later
-          # does not retarget this run. A release event skips this: its tag
-          # already names the commit, and is dereferenced below.
+          # Dispatch resolves the selected branch's commit once at run start; main moving later does not retarget this run.
           if [ "$EVENT" = workflow_dispatch ]; then
-            target=${TARGET:-$GITHUB_SHA}
-            if echo "$target" | grep -qE '^[0-9a-f]{40}$'; then
-              sha=$target
-            else
-              sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq '.sha')
-            fi
-            echo "$sha" | grep -qE '^[0-9a-f]{40}$' || { echo "could not resolve a commit for $target"; exit 1; }
+            sha=$GITHUB_SHA
             # Refuse a mistyped version before anything is created, so a bad
             # tag never leaves a stray tag on the commit.
             pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
             [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
-            # The created draft keeps a branch target when one named the commit,
-            # so publishing it still reports the default branch to the release
-            # event (the browser-download contract checks it).
-            if [ -n "$TARGET" ] && ! echo "$TARGET" | grep -qE '^[0-9a-f]{40}$'; then
-              reltarget=$TARGET
-            elif [ -z "$TARGET" ]; then
-              reltarget=$GITHUB_REF_NAME
-            else
-              reltarget=$sha
-            fi
+            # Keep the branch name on the draft release for release-event checks.
+            reltarget=$GITHUB_REF_NAME
           fi
           # The tag is created on dispatch when it is missing. An existing tag
           # names the commit - on dispatch it must match the resolved one - and
