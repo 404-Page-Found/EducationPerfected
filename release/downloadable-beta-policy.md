@@ -1,6 +1,6 @@
 # Downloadable stable-release candidate policy
 
-This policy covers stable version `2026.11.30`, without a prerelease suffix.
+This policy covers stable version `2026.12.01`, without a prerelease suffix.
 
 ## Distribution boundary
 
