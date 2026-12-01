@@ -366,7 +366,7 @@ $('retry-session').addEventListener('click', async () => {
 $('settings-save-login').addEventListener('click', async () => {
     const errorBox = $('settings-login-error');
     errorBox.hidden = true;
-    const controls = ['settings-login-email', 'settings-login-password', 'settings-save-login'].map($);
+    const controls = ['settings-login-email', 'settings-login-password', 'settings-save-login', 'forget-login'].map($);
     for (const control of controls) control.disabled = true;
     try {
         render(await api.saveLogin($('settings-login-email').value, $('settings-login-password').value));
