@@ -8,7 +8,7 @@ const CODES = require('../lib/handler-stop-codes');
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'lib', f), 'utf8');
 
 // refuse(message, reason) helpers: every call passes a known code literal.
-for (const file of ['gaps-handler.js', 'multi-choice-handler.js']) {
+for (const file of ['gaps-handler.js', 'multi-choice-handler.js', 'highlight-handler.js', 'info-slide-handler.js']) {
     const src = read(file);
     // The helper is defined as `refuse = (message, reason) =>`, never `refuse(`,
     // so every match here is a call site.
@@ -34,6 +34,16 @@ for (const file of ['gaps-handler.js', 'multi-choice-handler.js']) {
     for (const r of reasons) assert.ok(CODES.has(r), `choice-handler.js: unknown guard code ${r}`);
     // The submit-status passthrough maps every remaining status to a fixed code.
     assert.ok(src.includes(": submit === 'not-found' ? 'missing-submit' : submit,"), 'choice-handler.js: submit failure must map every status to a code');
+}
+
+// The reflection handler's two stop sites name the family guard codes.
+{
+    const src = read('reflection-handler.js');
+    assert.ok(src.includes("status: 'stopped', reason: 'unsafe-or-changed-state'"), 'reflection refusal names its guard');
+    assert.ok(src.includes("status: 'stopped', reason: 'inspection-or-dispatch-uncertain'"), 'reflection catch names its guard');
+    const wf = read('working-formula-handler.js');
+    assert.ok(wf.includes("refused('round did not advance after Submit; no retry.', 'navigation-timeout')"), 'working-formula advance stop names its guard');
+    for (const g of ['target-covered', 'requires-supported-empty-highlight']) assert.ok(CODES.has(g), `handler-stop-codes.js lists ${g}`);
 }
 
 // The renderer-association refusal diagnostics name their refusing family.
