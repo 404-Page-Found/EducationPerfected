@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.01
+
+Full PR list: [v2026.11.30...v2026.12.01](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.11.30...v2026.12.01).
+
+- Task support reports: every round handler stop now reports a fixed guard code instead of `unknown` (#453, refs #448, #449, #450, #451, #452, #397). The choice, multi-select, gaps, highlight, information-slide and reflection handlers returned free-text stop messages without a machine reason, so their handler-stopped reports all said guard `unknown` and could not be triaged. Every stop site now carries a code from the fixed vocabulary, and the three renderer-association refusals name their refusing family (`plain-block-association`, `formula-association`, `renderer-shape`). No acceptance or stop condition changed; reports from this version name the exact guard that fired, so the underlying stops can be fixed with evidence instead of guessed.
+
 ## v2026.11.30
 
 Full PR list: [v2026.11.29...v2026.11.30](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.11.29...v2026.11.30).
