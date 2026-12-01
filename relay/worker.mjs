@@ -14,10 +14,10 @@ export const REASONS = [
     'unsupported-question', 'no-handler', 'handler-stopped', 'empty-answer',
     'pre-submit-guard', 'futility-guard', 'other',
 ];
-// Schema 2 adds the per-component inventory to detailed reports. Schema 1
-// payloads from older builds (no inventory key) stay valid.
-export const SCHEMA = 2;
-const SCHEMAS = [1, 2];
+// Reports stay schema 1 (Page's call, Dec 1): the per-component inventory
+// rides inside the schema-1 detailed report, not a new schema.
+export const SCHEMA = 1;
+const SCHEMAS = [1];
 // An unsupported-question refusal may also carry the shape of the round (still
 // schema 1), all from the fixed lists below. Four-field reports from older
 // builds stay valid.
@@ -48,7 +48,7 @@ const MAX_SHAPES = 20;
 const FIELDS = ['app_version', 'reason', 'schema', 'task_type'];
 const FIELDS_DETAIL_BASE = [...FIELDS, 'branch', 'component_count', 'components', 'controls', 'game_mode', 'question_type'];
 // Older clients send no guard; newer ones add it. Both key sets are accepted.
-// Schema 2 detailed reports always carry the per-component inventory.
+// Detailed reports may also carry the per-component inventory - still schema 1.
 const FIELDS_DETAIL = FIELDS_DETAIL_BASE.slice().sort((a, b) => a.localeCompare(b));
 const FIELDS_DETAIL_GUARD = [...FIELDS_DETAIL_BASE, 'guard', 'guard_counts'].sort((a, b) => a.localeCompare(b));
 const FIELDS_DETAIL_INV = [...FIELDS_DETAIL_GUARD, 'inventory'].sort((a, b) => a.localeCompare(b));
@@ -144,7 +144,6 @@ export function validate(text) {
     if (!detailed && keys !== FIELDS.join(',')) return null;
     if (!TASK_TYPES.includes(data.task_type) || !REASONS.includes(data.reason)) return null;
     if (!SCHEMAS.includes(data.schema)) return null;
-    if (withInventory && data.schema !== SCHEMA) return null;
     if (typeof data.app_version !== 'string' || !VERSION_RE.test(data.app_version)) return null;
     const report = { task_type: data.task_type, reason: data.reason, app_version: data.app_version };
     if (detailed) {
