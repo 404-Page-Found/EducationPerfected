@@ -116,9 +116,13 @@
         <details class="card" id="settings">
             <summary>Settings</summary>
             <p id="login-status">…</p>
+            <label>EP email <input id="settings-login-email" type="text" autocomplete="off" spellcheck="false"></label>
+            <label>EP password <input id="settings-login-password" type="password" autocomplete="off" spellcheck="false"></label>
             <div class="row">
+                <button id="settings-save-login">Save login</button>
                 <button id="forget-login">Forget saved login</button>
             </div>
+            <p id="settings-login-error" class="error" role="alert" hidden></p>
             <p id="browser-status" class="fine">…</p>
             <div class="row">
                 <button id="reload-browser-settings">Reload the browser page</button>

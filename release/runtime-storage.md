@@ -63,7 +63,7 @@ Signals before handoff have no browser owner and use bootstrap's existing cleanu
 
 `setup` acquires Chrome with the existing explicit consent/checksum flow, then
 offers optional credential storage with typed answers visible. Cached browser reuse skips another
-download. `check-credentials` and `forget-credentials` do not download or launch
+download. `save-credentials`, `check-credentials` and `forget-credentials` do not download or launch
 a browser. `help` and `version`, including -h/--help and -v/--version, return
 before runtime/store initialization. Old credential/update/uninstall --flags
 are refused with a hint and exit1, not silently accepted.

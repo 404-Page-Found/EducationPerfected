@@ -22,6 +22,13 @@ const { credentialCommand } = require('../bin/cli');
     assert.ok(text.includes('Login saved')); assert.ok(!text.includes(fixture.password));
     const old = value;
     await credentialCommand('--setup', { store, output, prompt: async () => null }); assert.equal(value, old);
+    // save-credentials replaces an existing login only once a new one is entered.
+    const replacement = { email: 'new@example.test', password: 'new-secret' };
+    const savedBeforeCancel = saved;
+    text = ''; await credentialCommand('--save-credentials', { store, output, prompt: async () => null });
+    assert.equal(saved, savedBeforeCancel); assert.equal(value, old); assert.ok(text.includes('Cancelled; no login saved.'));
+    text = ''; await credentialCommand('--save-credentials', { store, output, prompt: async () => replacement });
+    assert.deepEqual(await store.read(), replacement); assert.ok(text.includes('Login saved')); assert.ok(!text.includes(replacement.password));
     await credentialCommand('--forget-credentials', { store, output }); assert.equal(await store.read(), null);
     for (const [raw,expected] of [[null,'No saved login was found.\n'],[JSON.stringify({version:1,...fixture}),'Saved login is available and its record is valid.\n']]) {
         value=raw; const before=saved; let outputText='';

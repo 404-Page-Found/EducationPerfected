@@ -150,7 +150,9 @@ async function credentialCommand(command, { store, prompt = promptCredentials, o
         output.write(removed ? 'Saved login removed from the OS credential store.\n' : 'No saved login was found.\n');
         return;
     }
+    const replacing = command === '--save-credentials';
     output.write('Save a login in your OS credential store; nothing is saved in this folder.\n');
+    if (replacing) output.write('A login that is already saved is replaced only after you enter a new one.\n');
     // Setup has no browser signal owner. Restore raw input even on SIGTERM.
     const interrupted = signal => {
         if (process.stdin.isTTY && process.stdin.isRaw) process.stdin.setRawMode(false);
@@ -162,7 +164,7 @@ async function credentialCommand(command, { store, prompt = promptCredentials, o
     try { record = await prompt(undefined, { setup: true }); } finally {
         process.removeListener('SIGINT', onInt); process.removeListener('SIGTERM', onTerm); process.removeListener('SIGHUP', onHup);
     }
-    if (!record) { output.write('Setup cancelled; no login saved.\n'); return; }
+    if (!record) { output.write((replacing ? 'Cancelled' : 'Setup cancelled') + '; no login saved.\n'); return; }
     await store.save(record);
     output.write('Login saved in the OS credential store. Run the CLI to sign in.\n');
 }
@@ -177,7 +179,7 @@ if (require.main === module) {
         try { console.log(require('../lib/cli-command').accuracyStatusText(process.env)); }
         catch (error) { console.error(String(error?.message ? error.message : error)); process.exitCode=1; }
     }
-    else if(['setup','check-credentials','forget-credentials'].includes(parsed.command)){
+    else if(['setup','save-credentials','check-credentials','forget-credentials'].includes(parsed.command)){
         (async()=>{
             if(parsed.command==='setup'){
                 if(parsed.browserOnly){

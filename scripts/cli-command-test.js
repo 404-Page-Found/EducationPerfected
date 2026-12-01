@@ -3,10 +3,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 // Inert config provider: status tests must never touch a personal store.
 require('../lib/app-config').readConfig = () => ({version:1});
 const {parseCommand,helpText,accuracyStatusText}=require('../lib/cli-command');
-for(const command of ['setup','check-credentials','forget-credentials','update','uninstall','version','help'])assert.equal(parseCommand([command]).command,command);
+for(const command of ['setup','save-credentials','check-credentials','forget-credentials','update','uninstall','version','help'])assert.equal(parseCommand([command]).command,command);
 for(const flag of ['-h','--help'])assert.equal(parseCommand([flag]).command,'help');
 for(const flag of ['-v','--version'])assert.equal(parseCommand([flag]).command,'version');
-for(const command of ['setup','check-credentials','forget-credentials','update','uninstall'])assert.equal(parseCommand(['--'+command]).error,`Use ${command} instead of --${command}.`);
+for(const command of ['setup','save-credentials','check-credentials','forget-credentials','update','uninstall'])assert.equal(parseCommand(['--'+command]).error,`Use ${command} instead of --${command}.`);
 assert.ok(parseCommand(['setup','help']).error);assert.ok(parseCommand(['nonsense']).error);
 // Install-time variant: setup --browser-only is the one two-operand subcommand.
 assert.deepEqual(parseCommand(['setup','--browser-only']),{command:'setup',browserOnly:true});
@@ -32,7 +32,7 @@ assert.match(helpText(),/no answers until start/);
 assert.ok(helpText().includes('EP_ACCURACY=on|off'));
 // `run` must never dispatch a maintenance subcommand: any bare token after it
 // is rejected, and unknown flags fail as options (#331's strict parsing stays).
-for(const command of ['setup','check-credentials','forget-credentials','update','uninstall','version','help'])assert.match(parseCommand(['run',command]).error,/one subcommand/);
+for(const command of ['setup','save-credentials','check-credentials','forget-credentials','update','uninstall','version','help'])assert.match(parseCommand(['run',command]).error,/one subcommand/);
 assert.match(parseCommand(['run','setup','--browser-only']).error,/one subcommand/);
 assert.match(parseCommand(['run','--bogus']).error,/Unknown option/);
 assert.deepEqual(parseCommand(['run']),{command:'run',accuracy:{}});
@@ -66,7 +66,7 @@ async function probe(args,downloadFails=false,updateFails=false){
 }
 (async()=>{
  for(const args of [['help'],['-h'],['--help'],['version'],['-v'],['--version']])assert.deepEqual((await probe(args)).events,[]);
- for(const command of ['setup','check-credentials','forget-credentials','update','uninstall']){
+ for(const command of ['setup','save-credentials','check-credentials','forget-credentials','update','uninstall']){
   const result=await probe(['--'+command]);assert.deepEqual(result.events,[]);assert.equal(result.exitCode,1);assert.ok(result.out[0].includes('Use '+command));
  }
  assert.deepEqual((await probe(['update'])).events,['update']);
@@ -83,13 +83,16 @@ async function probe(args,downloadFails=false,updateFails=false){
  assert.ok(browserOnly.out.includes('inert notice'));
  assert.ok(browserOnly.out.some(line=>String(line).includes('Browser ready')));
  assert.deepEqual((await probe(['setup','--browser-only'],true)).events,['runtime','acquire-implied','cleanup']);
- for(const command of ['check-credentials','forget-credentials'])assert.deepEqual((await probe([command])).events,['runtime','--'+command,'cleanup']);
+ for(const command of ['save-credentials','check-credentials','forget-credentials'])assert.deepEqual((await probe([command])).events,['runtime','--'+command,'cleanup']);
+ // save-credentials never downloads a browser (no 'acquire' event).
+ assert.ok(!(await probe(['save-credentials'])).events.includes('acquire'));
+ assert.match(helpText(),/save-credentials/);
  // accuracy status stays read-only in the packaged bootstrap: no runtime, no browser.
  for(const args of [['accuracy'],['accuracy','status']]){
   const result=await probe(args);assert.deepEqual(result.events,[]);assert.match(result.out[0],/Accuracy: perfect \(100%\)/);assert.ok(!result.exitCode);
  }
  // `run uninstall` (and any maintenance token after `run`) is rejected, never dispatched.
- for(const command of ['uninstall','forget-credentials','update','setup']){
+ for(const command of ['uninstall','save-credentials','forget-credentials','update','setup']){
   const result=await probe(['run',command]);assert.deepEqual(result.events,[]);assert.equal(result.exitCode,1);assert.ok(result.out[0].includes('one subcommand'));
  }
  console.log('Subcommand/flag dispatch, side-effect-free help/version/legacy refusals, consent-before-optional-store setup passed (inert).');
