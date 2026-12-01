@@ -52,7 +52,7 @@ const { createSupportSender, buildPayload, isEnabled, RELAY_URL } = require('../
     const r2 = createSupportReport(); r2.record('audio', 'refused', 'no-handler');
     assert.equal(await hung.sendRun(r2), 0);
 
-    assert.deepEqual(buildPayload('nonsense', 'nonsense', '2026.11.26'), { task_type: 'unknown', reason: 'other', app_version: '2026.11.26', schema: 2 });
+    assert.deepEqual(buildPayload('nonsense', 'nonsense', '2026.11.26'), { task_type: 'unknown', reason: 'other', app_version: '2026.11.26', schema: 1 });
     // An unsupported refusal carries its content-free shape, in its own body.
     const shape = describeUnsupported({ kind: 'unsupported', reason: 'lesson slide with an unsupported question type (not text, choice, or audio)', diagnostic: { modelReadable: true, gameMode: 3, questionType: 9, componentCount: 1, componentTypes: ['LONG_ANSWER_COMPONENT'], controls: { inputs: 0, textareas: 1, selects: 0, contentEditable: 0, canvases: 0, buttons: 1 } } });
     const r3 = createSupportReport();
@@ -60,7 +60,7 @@ const { createSupportSender, buildPayload, isEnabled, RELAY_URL } = require('../
     const c3 = [];
     const s3 = createSupportSender({ fetchImpl: async (u, o) => { c3.push(JSON.parse(o.body)); return { ok: true }; }, env, appVersion: '2026.11.27' });
     assert.equal(await s3.sendRun(r3), 1);
-    assert.deepEqual(c3[0], { task_type: 'unsupported', reason: 'unsupported-question', app_version: '2026.11.27', schema: 2, branch: 'generic-slide', game_mode: 'lesson', question_type: 9, component_count: 1, components: ['LONG_ANSWER_COMPONENT'], controls: { inputs: 0, textareas: 1, selects: 0, editable: 0, canvases: 0, buttons: 1 }, guard: 'unknown', guard_counts: {}, inventory: [] });
+    assert.deepEqual(c3[0], { task_type: 'unsupported', reason: 'unsupported-question', app_version: '2026.11.27', schema: 1, branch: 'generic-slide', game_mode: 'lesson', question_type: 9, component_count: 1, components: ['LONG_ANSWER_COMPONENT'], controls: { inputs: 0, textareas: 1, selects: 0, editable: 0, canvases: 0, buttons: 1 }, guard: 'unknown', guard_counts: {}, inventory: [] });
     assert.ok(JSON.stringify(c3[0]).length < 1024);
     // A second branch in the same session still sends.
     r3.record('unsupported', 'refused', 'unsupported-question', { ...shape, branch: 'dash' });
@@ -71,7 +71,7 @@ const { createSupportSender, buildPayload, isEnabled, RELAY_URL } = require('../
     r4.record('unsupported', 'refused', 'unsupported-question');
     const c4 = [];
     await createSupportSender({ fetchImpl: async (u, o) => { c4.push(JSON.parse(o.body)); return { ok: true }; }, env, appVersion: '2026.11.27' }).sendRun(r4);
-    assert.deepEqual(c4, [{ task_type: 'unsupported', reason: 'unsupported-question', app_version: '2026.11.27', schema: 2 }]);
+    assert.deepEqual(c4, [{ task_type: 'unsupported', reason: 'unsupported-question', app_version: '2026.11.27', schema: 1 }]);
     assert.equal(Object.keys(buildPayload('unsupported', 'unsupported-question', '2026.11.27', { branch: 'free text' })).length, 4);
     const stopDetail = describeHandlerStop({ reason: 'unsafe-or-changed-state', diagnostic: { phase: 'submit', guard: 'changed-before-submit' } }, null);
     const sp = buildPayload('dropdown-numberbox', 'handler-stopped', '2026.11.27', stopDetail);
