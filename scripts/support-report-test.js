@@ -41,7 +41,7 @@ const generic = describeUnsupported({
     reason: 'lesson slide with an unsupported question type (not text, choice, or audio)',
     diagnostic: { modelReadable: true, gameMode: 3, questionType: 9, componentCount: 2, componentTypes: ['FILE_UPLOADER_COMPONENT', 'My secret hunter2'], controls: { inputs: 1, textareas: 0, selects: 0, contentEditable: 0, canvases: 0, buttons: 3 } },
 });
-assert.deepEqual(generic, { branch: 'generic-slide', game_mode: 'lesson', question_type: 9, component_count: 2, components: ['FILE_UPLOADER_COMPONENT', 'UNLISTED_COMPONENT'], controls: { inputs: 1, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 3 }, guard: 'unknown', guard_counts: {} });
+assert.deepEqual(generic, { branch: 'generic-slide', game_mode: 'lesson', question_type: 9, component_count: 2, components: ['FILE_UPLOADER_COMPONENT', 'UNLISTED_COMPONENT'], controls: { inputs: 1, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 3 }, guard: 'unknown', guard_counts: {}, inventory: [] });
 const branchOf = d => describeUnsupported(d).branch;
 assert.equal(branchOf({ assessment: true, reason: 'x' }), 'assessment');
 assert.equal(branchOf({ dash: true, reason: 'Dash timed sprint round: other answer-bearing components' }), 'dash');
@@ -73,6 +73,27 @@ assert.equal(branchOf({ reason: 'some other editable controls refusal' }), 'fore
     const own = describeUnsupported({ reason: 'x', diagnostic: { gameMode: 1, questionType: 2 } }, probe);
     assert.deepEqual([own.game_mode, own.question_type, own.components], ['classic', 2, ['DROPDOWN_COMPONENT']], 'own fields win, gaps filled');
     assert.ok(isValidDetail(describeUnsupported({ reason: 'x' }, { gameMode: 'evil', componentTypes: ['SECRET'], controls: { inputs: 'a' } })));
+    // The per-component inventory rides the probe only: fixed keys, known codes, small integers.
+    const inventory = [
+        { type: 'DROPDOWN_COMPONENT', marked: 1, multi: -1, options: 6, controls: { inputs: 0, textareas: 0, selects: 2, editable: 0, canvases: 0, buttons: 0 } },
+        { type: 'UNLISTED_COMPONENT', marked: -1, multi: -1, options: -1, controls: { inputs: -1, textareas: -1, selects: -1, editable: -1, canvases: -1, buttons: -1 } },
+    ];
+    const withInv = describeUnsupported({ reason: 'x' }, { ...probe, inventory });
+    assert.deepEqual(withInv.inventory, inventory, 'inventory passes through');
+    assert.ok(isValidDetail(withInv), 'inventory detail valid');
+    const badInv = [
+        [{ type: 'SECRET TEXT HERE', marked: 0, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 } }],
+        [{ type: 'DROPDOWN_COMPONENT', marked: 2, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 } }],
+        [{ type: 'DROPDOWN_COMPONENT', marked: 0, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0 } }],
+        [{ type: 'DROPDOWN_COMPONENT', marked: 0, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 }, text: 'x' }],
+        new Array(9).fill(inventory[0]),
+    ];
+    for (const bad of badInv) assert.ok(!isValidDetail(describeUnsupported({ reason: 'x' }, { ...probe, inventory: bad })), 'bad inventory rejected');
+    const rr = createSupportReport();
+    rr.record('unsupported', 'refused', 'unsupported-question', withInv);
+    const rendered = rr.render('completed');
+    assert.ok(rendered.includes('component DROPDOWN_COMPONENT: marked 1, multi unknown, options 6, controls'), 'render lists the inventory');
+    assert.ok(rendered.includes('selects 2'), 'render lists per-component control counts');
 }
 const sample = {
     'no-identity': 'lesson text question without a stable identity (contentID/questionIndex missing from EP\'s question state)',

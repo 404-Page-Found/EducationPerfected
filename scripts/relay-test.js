@@ -73,11 +73,13 @@ const byName = (a, b) => a.localeCompare(b);
 
     // Rejections: schema, extras, oversize, method, version format, enums, injection.
     const env = makeEnv();
-    const bad = ['', 'nope', '[]', good({ extra: 1 }), good({ schema: 2 }), good({ app_version: 'v1.0' }), good({ app_version: '2026.13.1' }),
+    const bad = ['', 'nope', '[]', good({ extra: 1 }), good({ schema: 3 }), good({ app_version: 'v1.0' }), good({ app_version: '2026.13.1' }),
         good({ task_type: 'audio\n- injected' }), good({ reason: '`; drop' }), good({ task_type: 'x'.repeat(600) }), JSON.stringify({ task_type: 'audio', reason: 'no-handler', app_version: '2026.11.26' })];
     const statuses = await Promise.all(bad.map(async body => (await send(env, body)).status));
     statuses.forEach((status, i) => assert.ok([400, 413].includes(status), `rejected ${bad[i].slice(0, 30)}`));
     assert.equal((await worker.fetch(new Request('https://relay.test/', { method: 'GET' }), env)).status, 405);
+    // Plain schema 2 reports (no detail) are accepted alongside schema 1.
+    assert.ok(validate(JSON.stringify({ task_type: 'gaps', reason: 'no-handler', app_version: '2026.11.26', schema: 2 })), 'plain schema 2 accepted');
     assert.equal(calls.length, 0);
     assert.equal(env.store.size + env.durable.size, 0);
 
@@ -167,11 +169,28 @@ const byName = (a, b) => a.localeCompare(b);
         detail({ branch: 'free text' }), detail({ game_mode: 'mode 4' }), detail({ question_type: 'nine' }), detail({ question_type: 100 }), detail({ question_type: -2 }), detail({ component_count: 1.5 }), detail({ controls: { inputs: 100, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 } }), detail({ question_type: null }),
         detail({ components: ['What is the French for dog'] }), detail({ components: new Array(9).fill('DEPTH_COMPONENT') }),
         detail({ controls: { inputs: 1 } }), detail({ controls: { inputs: 1, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0, text: 1 } }),
-        detail({ extra: 1 }), detail({ task_type: 'audio' }), detail({ reason: 'no-handler' }),
+        detail({ extra: 1 }), detail({ task_type: 'audio' }), detail({ reason: 'no-handler', branch: 'handler-stop' }),
         JSON.stringify({ ...JSON.parse(detail()), branch: undefined }), detail({ components: 'FILE_UPLOADER_COMPONENT' }),
     ];
     for (const body of badDetail) assert.equal(validate(body), null, `rejected ${body.slice(0, 60)}`);
     assert.ok(validate(detail()));
+    // A no-handler report (unknown or unsupported task type) carries the same shape.
+    assert.ok(validate(detail({ reason: 'no-handler' })), 'no-handler detail accepted');
+    // Schema 2 adds the per-component inventory; schema 1 detailed reports stay valid without it.
+    const inv = [{ type: 'LONG_ANSWER_COMPONENT', marked: 1, multi: -1, options: 0, controls: { inputs: 0, textareas: 1, selects: 0, editable: 0, canvases: 0, buttons: 19 } }];
+    const detail2 = (over = {}) => { const d = JSON.parse(detail({ guard: 'unknown', guard_counts: {} })); d.schema = 2; d.inventory = inv; return JSON.stringify({ ...d, ...over }); };
+    const okInv = validate(detail2());
+    assert.ok(okInv && okInv.detail.inventory.length === 1 && okInv.detail.inventory[0].controls.buttons === 19, 'schema 2 inventory accepted');
+    assert.equal(validate(detail2({ schema: 1 })), null, 'inventory requires schema 2');
+    const badInv = [
+        detail2({ inventory: [{ type: 'What is the French for dog', marked: 1, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 } }] }),
+        detail2({ inventory: [{ type: 'LONG_ANSWER_COMPONENT', marked: 2, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 } }] }),
+        detail2({ inventory: [{ type: 'LONG_ANSWER_COMPONENT', marked: 1, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0 } }] }),
+        detail2({ inventory: [{ type: 'LONG_ANSWER_COMPONENT', marked: 1, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 }, text: 'x' }] }),
+        detail2({ inventory: new Array(9).fill(inv[0]) }),
+        detail2({ inventory: 'LONG_ANSWER_COMPONENT' }),
+    ];
+    for (const body of badInv) assert.equal(validate(body), null, `rejected inventory ${body.slice(40, 110)}`);
     // The guard identifier and its counts are optional together (older clients send neither).
     const withGuard = (guard, guard_counts = {}) => detail({ guard, guard_counts });
     const counts = { 'definitions.byType.dropdown': 3, definitionCount: 8, domSelectCount: 3 };

@@ -2044,7 +2044,8 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
                 if (!TOGGLE) return false;
                 if (descriptor.kind === 'unsupported') {
                     // Refusal sites that carry no shape of their own get a read-only probe of the page, so the report still says what the slide was.
-                    const shapeProbe = needsShapeProbe(descriptor) ? await readUnsupportedShape(page) : null;
+                    // Assessments are excluded entirely: no probe, no inventory, only the refusal's own descriptor shape.
+                    const shapeProbe = needsShapeProbe(descriptor) && descriptor.branch !== 'assessment' ? await readUnsupportedShape(page) : null;
                     supportReport.record('unsupported', 'refused', 'unsupported-question', describeUnsupported(descriptor, shapeProbe));
                     if (descriptor.diagnostic) console.error('Unsupported question diagnostic ' + JSON.stringify(descriptor.diagnostic));
                     console.error(descriptor.reason);
@@ -2053,7 +2054,9 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
                 }
                 const handler = QUESTION_HANDLERS.find(h => h.type === descriptor.kind);
                 if (!handler) {
-                    supportReport.record(descriptor.kind, 'refused', 'no-handler');
+                    // Unknown task types report the same read-only inventory as unsupported questions (assessments excepted).
+                    const shapeProbe = descriptor.branch === 'assessment' ? null : await readUnsupportedShape(page);
+                    supportReport.record(descriptor.kind, 'refused', 'no-handler', describeUnsupported(descriptor, shapeProbe));
                     const message = `No question handler is registered for "${descriptor.kind}"; stopping instead of guessing.`;
                     console.error(message);
                     await alert(message);

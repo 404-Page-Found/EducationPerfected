@@ -14,7 +14,10 @@ export const REASONS = [
     'unsupported-question', 'no-handler', 'handler-stopped', 'empty-answer',
     'pre-submit-guard', 'futility-guard', 'other',
 ];
-export const SCHEMA = 1;
+// Schema 2 adds the per-component inventory to detailed reports. Schema 1
+// payloads from older builds (no inventory key) stay valid.
+export const SCHEMA = 2;
+const SCHEMAS = [1, 2];
 // An unsupported-question refusal may also carry the shape of the round (still
 // schema 1), all from the fixed lists below. Four-field reports from older
 // builds stay valid.
@@ -45,8 +48,11 @@ const MAX_SHAPES = 20;
 const FIELDS = ['app_version', 'reason', 'schema', 'task_type'];
 const FIELDS_DETAIL_BASE = [...FIELDS, 'branch', 'component_count', 'components', 'controls', 'game_mode', 'question_type'];
 // Older clients send no guard; newer ones add it. Both key sets are accepted.
+// Schema 2 detailed reports always carry the per-component inventory.
 const FIELDS_DETAIL = FIELDS_DETAIL_BASE.slice().sort((a, b) => a.localeCompare(b));
 const FIELDS_DETAIL_GUARD = [...FIELDS_DETAIL_BASE, 'guard', 'guard_counts'].sort((a, b) => a.localeCompare(b));
+const FIELDS_DETAIL_INV = [...FIELDS_DETAIL_GUARD, 'inventory'].sort((a, b) => a.localeCompare(b));
+const INVENTORY_KEYS = ['controls', 'marked', 'multi', 'options', 'type'].sort((a, b) => a.localeCompare(b)).join(',');
 const GUARD_RE = /^[a-z][a-z0-9-]{0,39}$/;
 const COUNT_KEY_RE = /^[A-Za-z][A-Za-z0-9.]{0,39}$/;
 const MAX_GUARD_COUNTS = 12;
@@ -54,7 +60,7 @@ const validCounts = c => !!c && typeof c === 'object' && !Array.isArray(c) && Ob
     && Object.keys(c).every(k => COUNT_KEY_RE.test(k) && Number.isSafeInteger(c[k]) && c[k] >= 0 && c[k] <= MAX_COUNT);
 const countsText = c => { const e = Object.entries(c || {}).sort(([a], [b]) => a.localeCompare(b)); return e.length ? ` (${e.map(([k, v]) => `${k} ${v}`).join(', ')})` : ''; };
 const VERSION_RE = /^20\d{2}\.(?:[1-9]|1[0-2])\.(?:[1-9]|[12]\d|3[01])$/;
-const MAX_BODY_BYTES = 1024;
+const MAX_BODY_BYTES = 2048;
 const DEFAULT_DAILY_CAP = 30;
 const LABEL = 'task-support';
 
@@ -75,7 +81,8 @@ const known = n => (n < 0 ? 'unknown' : String(n));
 function detailKindOk(data) {
     const unsupported = data.task_type === 'unsupported' && data.reason === 'unsupported-question';
     const stopped = data.reason === 'handler-stopped' && data.task_type !== 'unsupported' && data.task_type !== 'unknown' && data.branch === 'handler-stop';
-    if (!unsupported && !stopped) return false;
+    const noHandler = data.reason === 'no-handler' && data.branch !== 'handler-stop';
+    if (!unsupported && !stopped && !noHandler) return false;
     return !(unsupported && data.branch === 'handler-stop');
 }
 
@@ -96,10 +103,23 @@ function guardOk(data) {
     return !('guard' in data && data.guard !== 'unknown' && !(typeof data.guard === 'string' && GUARD_RE.test(data.guard)));
 }
 
+// Per-component inventory entry: a known component code, small fixed integers
+// (-1 unknown) and per-component control counts. Never text, options or ids.
+function inventoryOk(inv) {
+    if (!Array.isArray(inv) || inv.length > MAX_COMPONENTS) return false;
+    return inv.every(e => e && typeof e === 'object' && !Array.isArray(e)
+        && Object.keys(e).sort((a, b) => a.localeCompare(b)).join(',') === INVENTORY_KEYS
+        && COMPONENT_CODES.includes(e.type)
+        && [-1, 0, 1].includes(e.marked) && [-1, 0, 1].includes(e.multi)
+        && okCount(e.options)
+        && controlsOk(e.controls));
+}
+
 function validateDetail(data) {
     if (!detailKindOk(data) || !detailShapeOk(data)) return null;
     const controls = data.controls;
     if (!controlsOk(controls) || !guardOk(data)) return null;
+    if ('inventory' in data && !inventoryOk(data.inventory)) return null;
     return {
         branch: data.branch,
         game_mode: data.game_mode,
@@ -109,6 +129,7 @@ function validateDetail(data) {
         controls: Object.fromEntries(CONTROL_KEYS.map(k => [k, controls[k]])),
         guard: 'guard' in data ? data.guard : 'unknown',
         guard_counts: 'guard_counts' in data ? Object.fromEntries(Object.entries(data.guard_counts)) : {},
+        inventory: 'inventory' in data ? data.inventory.map(e => ({ ...e, controls: { ...e.controls } })) : [],
     };
 }
 
@@ -118,10 +139,12 @@ export function validate(text) {
     try { data = JSON.parse(text); } catch { return null; }
     if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
     const keys = Object.keys(data).sort((a, b) => a.localeCompare(b)).join(',');
-    const detailed = keys === FIELDS_DETAIL.join(',') || keys === FIELDS_DETAIL_GUARD.join(',');
+    const withInventory = keys === FIELDS_DETAIL_INV.join(',');
+    const detailed = withInventory || keys === FIELDS_DETAIL.join(',') || keys === FIELDS_DETAIL_GUARD.join(',');
     if (!detailed && keys !== FIELDS.join(',')) return null;
     if (!TASK_TYPES.includes(data.task_type) || !REASONS.includes(data.reason)) return null;
-    if (data.schema !== SCHEMA) return null;
+    if (!SCHEMAS.includes(data.schema)) return null;
+    if (withInventory && data.schema !== SCHEMA) return null;
     if (typeof data.app_version !== 'string' || !VERSION_RE.test(data.app_version)) return null;
     const report = { task_type: data.task_type, reason: data.reason, app_version: data.app_version };
     if (detailed) {
@@ -138,7 +161,7 @@ export const pairKey = report => {
     const base = `pair:${report.task_type}:${report.reason}`;
     return report.detail ? `${base}:${report.detail.branch}` : base;
 };
-const shapeKey = d => [d.game_mode, d.question_type, d.component_count, d.components.join('+'), d.guard || 'unknown', JSON.stringify(Object.fromEntries(Object.entries(d.guard_counts || {}).sort(([a], [b]) => a.localeCompare(b)))), CONTROL_KEYS.map(k => d.controls[k]).join('/')].join('|');
+const shapeKey = d => [d.game_mode, d.question_type, d.component_count, d.components.join('+'), d.guard || 'unknown', JSON.stringify(Object.fromEntries(Object.entries(d.guard_counts || {}).sort(([a], [b]) => a.localeCompare(b)))), CONTROL_KEYS.map(k => d.controls[k]).join('/'), JSON.stringify(d.inventory || [])].join('|');
 
 function titleFor({ task_type, reason, detail }) {
     const suffix = detail ? `, ${detail.branch}` : '';
@@ -147,7 +170,11 @@ function titleFor({ task_type, reason, detail }) {
 function shapeLine(s) {
     const controls = CONTROL_KEYS.map(k => `${k} ${known(s.controls[k])}`).join(', ');
     const components = s.components.join(', ') || 'none';
-    return `- x${s.count}: branch ${s.branch}, guard ${s.guard || 'unknown'}${countsText(s.guard_counts)}, game mode ${s.game_mode}, question type ${known(s.question_type)}, ${known(s.component_count)} components (${components}), controls ${controls}`;
+    const lines = [`- x${s.count}: branch ${s.branch}, guard ${s.guard || 'unknown'}${countsText(s.guard_counts)}, game mode ${s.game_mode}, question type ${known(s.question_type)}, ${known(s.component_count)} components (${components}), controls ${controls}`];
+    for (const e of s.inventory || []) {
+        lines.push(`  - ${e.type}: marked ${known(e.marked)}, multi ${known(e.multi)}, options ${known(e.options)}, controls ${CONTROL_KEYS.map(k => `${k} ${known(e.controls[k])}`).join(', ')}`);
+    }
+    return lines.join('\n');
 }
 function shapeLines(record) {
     const shapes = Object.values(record.shapes || {}).sort((a, b) => b.count - a.count);

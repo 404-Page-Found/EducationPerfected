@@ -28,7 +28,7 @@ const { describeUnsupported, isValidDetail } = require('../lib/support-report');
         assert.ok(shape.controls.textareas >= 1 && shape.controls.buttons >= 0);
         assert.ok(isValidDetail(shape));
         // Content-free: only fixed keys and counts, never page text.
-        assert.deepEqual(Object.keys(shape).sort((a, b) => a.localeCompare(b)), ['branch', 'component_count', 'components', 'controls', 'game_mode', 'guard', 'guard_counts', 'question_type']);
+        assert.deepEqual(Object.keys(shape).sort((a, b) => a.localeCompare(b)), ['branch', 'component_count', 'components', 'controls', 'game_mode', 'guard', 'guard_counts', 'inventory', 'question_type']);
         assert.ok(!/SECRET-PAGE-TEXT/.test(JSON.stringify(bad.diagnostic)));
         // The page probe fills the shape for a refusal site that carries none.
         const { readUnsupportedShape } = require('../lib/unsupported-shape');
@@ -40,6 +40,11 @@ const { describeUnsupported, isValidDetail } = require('../lib/support-report');
         assert.equal(filled.branch, 'foreign-dropdown');
         assert.equal(filled.game_mode, 'lesson');
         assert.ok(filled.controls.textareas >= 1 && filled.components.length >= 1 && isValidDetail(filled));
+        assert.ok(Array.isArray(filled.inventory), 'probe carries a per-component inventory');
+        for (const e of filled.inventory) {
+            assert.deepEqual(Object.keys(e).sort((a, b) => a.localeCompare(b)), ['controls', 'marked', 'multi', 'options', 'type'], 'fixed inventory keys');
+            assert.deepEqual(Object.keys(e.controls).sort((a, b) => a.localeCompare(b)), ['buttons', 'canvases', 'editable', 'inputs', 'selects', 'textareas'], 'fixed control keys (report vocabulary)');
+        }
         assert.ok(!/SECRET-PAGE-TEXT/.test(JSON.stringify(probe)));
         console.log('choice-foreign-editable-diagnostic-test passed');
     } finally { if (browser) await browser.close();
