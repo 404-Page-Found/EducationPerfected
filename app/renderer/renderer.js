@@ -185,6 +185,7 @@ function renderMain(state) {
     }
     // Don't clobber an unapplied mode choice with the one-second poll.
     if (status?.mode && document.activeElement !== $('mode')) $('mode').value = status.mode;
+    $('settings-save-login').textContent = state.setup.hasLogin ? 'Replace saved login' : 'Save login';
     $('login-status').textContent = state.setup.hasLogin
         ? 'A login is saved in your OS credential store.'
         : 'No login saved. You sign in manually in the browser.';
@@ -360,6 +361,20 @@ async function startFromSetup() {
 $('retry-session').addEventListener('click', async () => {
     try { await api.refreshSetup(); await api.startSession(); }
     catch { /* the failed screen shows the new error via state */ }
+});
+
+$('settings-save-login').addEventListener('click', async () => {
+    const errorBox = $('settings-login-error');
+    errorBox.hidden = true;
+    try {
+        render(await api.saveLogin($('settings-login-email').value, $('settings-login-password').value));
+    } catch (error) {
+        errorBox.textContent = String(error?.message ? error.message : error);
+        errorBox.hidden = false;
+        return;
+    }
+    $('settings-login-email').value = '';
+    $('settings-login-password').value = '';
 });
 
 $('forget-login').addEventListener('click', async () => {

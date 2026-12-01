@@ -132,7 +132,7 @@ async function main() {
             handoffSignals();
             return await runUninstall(runtime, dir, windowsBinding);
         }
-        if (['setup','forget-credentials','check-credentials'].includes(parsed.command)) {
+        if (['setup','save-credentials','forget-credentials','check-credentials'].includes(parsed.command)) {
             handoffSignals();
             await runSetupOrCredential(parsed);
             return;
