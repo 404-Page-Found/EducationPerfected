@@ -187,8 +187,10 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          # Release jobs never restore or save a dependency cache.
+          package-manager-cache: false
           node-version: 22.23.4
       - name: Validate candidate label, clean source and native host
         # The build scripts refuse a checkout that is not the intended commit;
@@ -506,8 +508,10 @@ jobs:
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          # Release jobs never restore or save a dependency cache.
+          package-manager-cache: false
           node-version: 22.23.4
           registry-url: https://registry.npmjs.org
       # Pinned and script-free: trusted publishing needs npm CLI >= 11.5.1.
