@@ -161,7 +161,7 @@ jobs:
     # Only the repository owner may build a release candidate. The job checks out
     # the resolved release commit and runs its scripts, so it must not run for any
     # other actor.
-    if: ${{ needs.plan.outputs.attach == 'true' && github.actor == github.repository_owner }}
+    if: ${{ needs.plan.outputs.attach == 'true' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -356,7 +356,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    if: ${{ needs.plan.outputs.attach == 'true' && github.actor == github.repository_owner && (needs.candidates.result == 'success' || needs.candidates.result == 'skipped') }}
+    if: ${{ needs.plan.outputs.attach == 'true' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && (needs.candidates.result == 'success' || needs.candidates.result == 'skipped') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     env:
@@ -501,7 +501,7 @@ jobs:
     # release:published event where the release already has its files). Draft
     # releases skip it; publishing the draft fires release:published and it
     # runs there. See the header for the ordering rationale and recovery.
-    if: ${{ !cancelled() && github.actor == github.repository_owner && contains(fromJSON('["success","skipped"]'), needs.bundle.result) && contains(fromJSON('["success","skipped"]'), needs.attach.result) && needs.plan.outputs.draft == 'false' && (needs.plan.outputs.attach == 'true' || github.event_name == 'release') }}
+    if: ${{ !cancelled() && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && contains(fromJSON('["success","skipped"]'), needs.bundle.result) && contains(fromJSON('["success","skipped"]'), needs.attach.result) && needs.plan.outputs.draft == 'false' && (needs.plan.outputs.attach == 'true' || github.event_name == 'release') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     env:
