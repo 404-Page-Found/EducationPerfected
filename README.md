@@ -31,6 +31,20 @@ npm run app
 
 The same commands apply on Windows, macOS and Linux. For the terminal CLI instead, use `npm run cli`. The desktop app embeds its browser and uses native controls. The CLI opens a separate browser with a draggable panel, top-right by default. The desktop app has no browser-page panel.
 
+## Screenshots
+
+The [landing page](https://404-page-found.github.io/EducationPerfected/) with downloads and platform summaries:
+
+![EducationPerfected landing page with downloads and platform summaries](docs/assets/screenshots/landing-page.png)
+
+The desktop app signed out on first run: controls on the left, the Education Perfect sign-in page in the built-in browser on the right.
+
+![Desktop app signed out, controls pane beside the built-in browser on the Education Perfect sign-in page](docs/assets/screenshots/desktop-app.png)
+
+The terminal CLI with the browser it opens: commands run in the terminal while the task page stays in a normal browser window. The dark EducationPerfected panel at the top right of the page is the in-page controls panel.
+
+![Terminal CLI running beside its browser window on the Education Perfect sign-in page](docs/assets/screenshots/cli-and-browser.png)
+
 ## Status
 
 The current development line is V2026. `main` may include changes not yet present in the published download. Check [release notes](https://github.com/404-Page-Found/EducationPerfected/releases) for the version you install; release and native-validation limits are in the [release guide](release/README.md).
