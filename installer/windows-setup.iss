@@ -65,6 +65,7 @@ Type: filesandordirs; Name: "{app}\.update-*"
 [Code]
 const
   EnvironmentKey = 'Environment';
+  InnoRecordKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{5C0EDD47-9C42-5901-AF48-2393F39A36CD}_is1';
 
 procedure AddAppToPath;
 var
@@ -193,32 +194,71 @@ begin
   end;
 end;
 
-{ InitializeSetup runs before {app} is resolved, so read the target from /DIR= directly. }
+// Returns the value of one whole command-line argument (Name includes the '=').
+// Arguments split on spaces outside double quotes, so a quoted path with spaces
+// is read in full and a '/DIR=' inside another argument is never matched.
+function CommandLineArgument(Tail, Name: String): String;
+var
+  I: Integer;
+  Ch: Char;
+  Arg: String;
+  InQuote: Boolean;
+begin
+  Result := '';
+  Arg := '';
+  InQuote := False;
+  for I := 1 to Length(Tail) + 1 do
+  begin
+    if I <= Length(Tail) then
+      Ch := Tail[I]
+    else
+      Ch := #0;
+    if Ch = '"' then
+      InQuote := not InQuote
+    else if ((Ch = ' ') or (Ch = #0)) and not InQuote then
+    begin
+      if (Arg <> '') and (Uppercase(Copy(Arg, 1, Length(Name))) = Name) then
+      begin
+        Result := Copy(Arg, Length(Name) + 1, Length(Arg));
+        Exit;
+      end;
+      Arg := '';
+    end
+    else
+      Arg := Arg + Ch;
+  end;
+end;
+
+// InitializeSetup runs before {app} is resolved. An explicit /DIR= wins; a silent
+// update without one uses the directory Inno recorded for this install.
 function InstallDirFromCommandLine(): String;
 var
-  Tail: String;
-  P: Integer;
+  Dir: String;
 begin
-  Result := ExpandConstant('{localappdata}\Programs\EducationPerfected');
-  Tail := GetCmdTail;
-  P := Pos('/DIR=', Uppercase(Tail));
-  if P = 0 then
-    Exit;
-  Tail := Copy(Tail, P + 5, Length(Tail));
-  if (Length(Tail) > 0) and (Tail[1] = '"') then
-    Result := Copy(Tail, 2, Pos('"', Copy(Tail, 2, Length(Tail))) - 1)
-  else
-    Result := Copy(Tail, 1, Pos(' ', Tail + ' ') - 1);
+  Dir := CommandLineArgument(GetCmdTail, '/DIR=');
+  if (Dir = '') and not RegQueryStringValue(HKCU, InnoRecordKey, 'Inno Setup: App Path', Dir) then
+    Dir := '';
+  if Dir = '' then
+    Dir := ExpandConstant('{localappdata}\Programs\EducationPerfected')
+  else if Uppercase(Copy(Dir, 1, 7)) = 'EXPAND:' then
+    Dir := ExpandConstant(Copy(Dir, 8, Length(Dir)));
+  Result := Dir;
 end;
 
 function InitializeSetup(): Boolean;
+var
+  InstallDir: String;
 begin
   Result := True;
-  if WizardSilent and not FileExists(InstallDirFromCommandLine() + '\disclaimer-accepted.txt') then
+  if WizardSilent then
   begin
-    { No MsgBox: unattended runs must fail without waiting for acknowledgement. The reason goes to the /LOG file. }
-    Log('EducationPerfected refused: no disclaimer acceptance record in ' + InstallDirFromCommandLine() + '. Run the installer without /SILENT once to accept the disclaimer, then update again.');
-    Result := False;
+    InstallDir := InstallDirFromCommandLine();
+    if not FileExists(InstallDir + '\disclaimer-accepted.txt') then
+    begin
+      { No MsgBox: unattended runs must fail without waiting for acknowledgement. The reason goes to the /LOG file. }
+      Log('EducationPerfected refused: no disclaimer acceptance record in ' + InstallDir + '. Run the installer without /SILENT once to accept the disclaimer, then update again.');
+      Result := False;
+    end;
   end;
 end;
 

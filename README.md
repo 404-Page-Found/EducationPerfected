@@ -11,7 +11,7 @@
 
 A continuation of [akioweh's archived project](https://github.com/akioweh/EducationPerfected), using Node.js and Puppeteer to automate supported Education Perfect language tasks. It is independent of Education Perfect and is not endorsed or supported by it.
 
-Automating schoolwork can violate school or service rules. Read the [disclaimer](docs/disclaimer.md) before using it (Last updated: 29 November 2026): independent hobby project, not affiliated with Education Perfect. Automating schoolwork can violate school or service rules and can be detected, marked wrong, or acted on. No warranty, no liability, no promise it keeps working. Students who choose to use this product do so at their own responsibility, and it is not recommended to use it for homework tasks. Use only where you have permission, on your own account, supervised, and at your own risk. Compatibility and results are not guaranteed.
+Automating schoolwork can violate school or service rules. Read the [disclaimer](docs/disclaimer.md) before using it. Compatibility and results are not guaranteed.
 
 ## Start here
 
