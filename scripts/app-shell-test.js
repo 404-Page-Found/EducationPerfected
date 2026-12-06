@@ -62,6 +62,22 @@ function fakeElectron() {
     return { electron, handlers, listeners, windows };
 }
 
+// Flags any remote target the renderer could load or navigate to. Decodes HTML
+// character references and drops tab/newline first, as browsers do before
+// resolving URLs, and checks every candidate in a srcset.
+function hasRemoteTarget(markup) {
+    const decoded = markup
+        .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+        .replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(Number(dec)))
+        .replace(/&colon;/gi, ':')
+        .replace(/&sol;/gi, '/')
+        .replace(/[\t\n\r]/g, '');
+    const remoteAttr = /\b(?:src|srcset|href|poster|data|manifest|action|formaction|background|xlink:href)\s*=\s*["']?\s*(?:https?:)?\/\//i;
+    const srcsetCandidates = /\bsrcset\s*=\s*["'][^"']*\/\//i;
+    const remoteCss = /url\(\s*["']?\s*(?:https?:)?\/\/|@import\s+(?:url\(\s*)?["']?\s*(?:https?:)?\/\//i;
+    return remoteAttr.test(decoded) || srcsetCandidates.test(decoded) || remoteCss.test(decoded);
+}
+
 async function main() {
     const { createElectronApp, IPC } = require('../app/main');
     const { electron, handlers, listeners, windows } = fakeElectron();
@@ -191,8 +207,14 @@ async function main() {
     assert.doesNotMatch(html, /http-equiv="Content-Security-Policy"/);
     assert.match(RENDERER_CSP, /^default-src 'self'; script-src 'self'; /);
     assert.doesNotMatch(RENDERER_CSP.split('; ').find(d => d.startsWith('script-src')), /unsafe/);
-    assert.doesNotMatch(html, /\b(?:src|href|srcset|poster|data|manifest)\s*=\s*(?:"[^"]*https?:\/\/|'[^']*https?:\/\/|[^\s>]*https?:\/\/)/i);
-    assert.doesNotMatch(html, /url\(\s*['"]?https?:\/\//i);
+    assert.equal(hasRemoteTarget(html), false);
+    assert.equal(hasRemoteTarget('<img src=//evil.example/x.png>'), true);
+    assert.equal(hasRemoteTarget('<img src="https&#x3a;//evil.example">'), true);
+    assert.equal(hasRemoteTarget('<img src=" https://evil.example">'), true);
+    assert.equal(hasRemoteTarget('<img srcset="local.png 1x, https://evil.example 2x">'), true);
+    assert.equal(hasRemoteTarget('<div style="background:url( \'https://evil.example/a.png\' )">'), true);
+    assert.equal(hasRemoteTarget('<img src="icon.png" srcset="a.png 1x, b.png 2x">'), false);
+    assert.doesNotMatch(RENDERER_CSP, /https?:/);
     console.log('ok renderer sources and CSP');
 
     console.log('Desktop app shell wiring contract passed.');
