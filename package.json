@@ -1,6 +1,6 @@
 {
   "name": "educationperfected",
-  "version": "2026.11.30",
+  "version": "2026.12.6",
   "private": true,
   "description": "Automates Education Perfect language tasks with Puppeteer.",
   "license": "SEE LICENSE IN LICENSE",

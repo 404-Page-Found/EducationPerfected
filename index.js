@@ -1,4 +1,4 @@
-// V2026 (package version 2026.11.30)
+// V2026 (package version 2026.12.6)
 
 const puppeteer = require('puppeteer');
 const { detectQuestion } = require('./lib/detect-question');
