@@ -193,12 +193,31 @@ begin
   end;
 end;
 
+{ InitializeSetup runs before {app} is resolved, so read the target from /DIR= directly. }
+function InstallDirFromCommandLine(): String;
+var
+  Tail: String;
+  P: Integer;
+begin
+  Result := ExpandConstant('{localappdata}\Programs\EducationPerfected');
+  Tail := GetCmdTail;
+  P := Pos('/DIR=', Uppercase(Tail));
+  if P = 0 then
+    Exit;
+  Tail := Copy(Tail, P + 5, Length(Tail));
+  if (Length(Tail) > 0) and (Tail[1] = '"') then
+    Result := Copy(Tail, 2, Pos('"', Copy(Tail, 2, Length(Tail))) - 1)
+  else
+    Result := Copy(Tail, 1, Pos(' ', Tail + ' ') - 1);
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := True;
-  if WizardSilent and not FileExists(ExpandConstant('{localappdata}\Programs\EducationPerfected\disclaimer-accepted.txt')) then
+  if WizardSilent and not FileExists(InstallDirFromCommandLine() + '\disclaimer-accepted.txt') then
   begin
-    MsgBox('EducationPerfected has not been accepted for this install. Run the installer without /SILENT once to accept the disclaimer, then update again.', mbError, MB_OK);
+    { No MsgBox: unattended runs must fail without waiting for acknowledgement. The reason goes to the /LOG file. }
+    Log('EducationPerfected refused: no disclaimer acceptance record in ' + InstallDirFromCommandLine() + '. Run the installer without /SILENT once to accept the disclaimer, then update again.');
     Result := False;
   end;
 end;

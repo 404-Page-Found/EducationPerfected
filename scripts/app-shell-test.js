@@ -71,25 +71,31 @@ function fakeElectron() {
 const NAMED_REFERENCES = { tab: '\t', newline: '\n', colon: ':', sol: '/' };
 const URL_ATTRIBUTES = new Set(['src', 'href', 'poster', 'data', 'manifest', 'action', 'formaction', 'background', 'xlink:href', 'codebase', 'cite', 'longdesc', 'icon', 'ping', 'lowsrc', 'dynsrc']);
 
-function hasRemoteTarget(markup) {
-    const decoded = markup
+function decodeReferences(value) {
+    return value
         .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
         .replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(Number(dec)))
         .replace(/&(tab|newline|colon|sol);?/gi, (_, name) => NAMED_REFERENCES[name.toLowerCase()]);
+}
+
+function hasRemoteTarget(markup) {
     // Browsers drop whitespace and control characters from URLs and read backslashes as slashes.
-    const isRemote = value => /^(?:https?:)?\/\//i.test(value.replace(/[\u0000-\u0020'"]/g, '').replace(/\\/g, '/'));
-    for (const [, rawName, doubleQuoted, singleQuoted, bare] of decoded.matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+))/gi)) {
+    const isRemote = decoded => /^(?:https?:)?\/\//i.test(decoded.replace(/[\u0000-\u0020'"]/g, '').replace(/\\/g, '/'));
+    // Attributes are located in the raw markup, as the HTML parser does; only their values are decoded.
+    for (const [, rawName, doubleQuoted, singleQuoted, bare] of markup.matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+))/gi)) {
         const name = rawName.toLowerCase();
-        const value = doubleQuoted ?? singleQuoted ?? bare;
-        if (URL_ATTRIBUTES.has(name) && isRemote(value)) return true;
+        const value = decodeReferences(doubleQuoted ?? singleQuoted ?? bare);
+        // A ping attribute is a list of URLs; each token is a separate target.
+        const targets = name === 'ping' ? value.split(/[\u0000-\u0020]+/) : [value];
+        if (URL_ATTRIBUTES.has(name) && targets.some(isRemote)) return true;
         const refresh = name === 'content' ? value.match(/\burl\s*=\s*(.*)$/i) : null;
         if (refresh && isRemote(refresh[1])) return true;
     }
-    for (const [, doubleQuoted, singleQuoted, bare] of decoded.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^>]*))/gi)) {
-        if ((doubleQuoted ?? singleQuoted ?? bare).split(',').some(isRemote)) return true;
+    for (const [, doubleQuoted, singleQuoted, bare] of markup.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^>]*))/gi)) {
+        if (decodeReferences(doubleQuoted ?? singleQuoted ?? bare).split(',').some(isRemote)) return true;
     }
-    for (const [, target] of decoded.matchAll(/\burl\(([^)]*)\)/gi)) if (isRemote(target)) return true;
-    for (const [, target] of decoded.matchAll(/@import\s*(?:url\()?([^;>]*)/gi)) if (isRemote(target)) return true;
+    for (const [, target] of markup.matchAll(/\burl\(([^)]*)\)/gi)) if (isRemote(decodeReferences(target))) return true;
+    for (const [, target] of markup.matchAll(/@import\s*(?:url\()?([^;>]*)/gi)) if (isRemote(decodeReferences(target))) return true;
     return false;
 }
 
@@ -239,6 +245,9 @@ async function main() {
     assert.equal(hasRemoteTarget('<style>@import url("//evil.example/a.css");</style>'), true);
     assert.equal(hasRemoteTarget('<img src="icon.png" srcset="a.png 1x, b.png 2x">'), false);
     assert.equal(hasRemoteTarget('<img srcset="icons//a.png 1x, icons/b.png 2x">'), false);
+    assert.equal(hasRemoteTarget('<a ping="icons/a.png https://evil.example/t">'), true);
+    assert.equal(hasRemoteTarget('<a ping="a.html b.html">'), false);
+    assert.equal(hasRemoteTarget('<img alt="a &quot; src=&quot;https://example.com">'), false);
     assert.equal(hasRemoteTarget('<p>Full text: https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md</p>'), false);
     assert.doesNotMatch(RENDERER_CSP, /https?:/);
     console.log('ok renderer sources and CSP');
