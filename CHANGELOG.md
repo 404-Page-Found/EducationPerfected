@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.7
+
+Full PR list: [v2026.12.6...v2026.12.7](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.12.6...v2026.12.7).
+
+- No merged changes since v2026.12.6 other than the version number.
+
 ## v2026.12.6
 
 Full PR list: [v2026.11.30...v2026.12.6](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.11.30...v2026.12.6).
