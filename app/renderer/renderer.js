@@ -386,6 +386,13 @@ $('forget-login').addEventListener('click', async () => {
     catch (error) { showMessage(String(error?.message ? error.message : error), true); }
 });
 
+for (const id of ['open-disclaimer', 'settings-open-disclaimer']) {
+    $(id).addEventListener('click', async () => {
+        try { await api.openDisclaimer(); }
+        catch (error) { showMessage(String(error?.message ? error.message : error), true); }
+    });
+}
+
 // --- Reflection dialog ---
 api.onReflectionRequest(request => {
     reflectionId = request.id;

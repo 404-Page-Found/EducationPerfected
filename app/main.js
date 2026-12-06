@@ -19,7 +19,10 @@ const IPC = {
     reflectionRespond: 'ep:reflection-respond',
     checkUpdate: 'ep:check-update',
     applyUpdate: 'ep:apply-update',
+    openDisclaimer: 'ep:open-disclaimer',
 };
+
+const DISCLAIMER_URL = 'https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md';
 
 // The embedded browser view's persistent partition: the EP login survives app
 // restarts in the app's own profile, never touching a system browser.
@@ -164,6 +167,8 @@ function createElectronApp({ electron, session }) {
             if (result?.quitRequired) quitAfterReply();
             return result;
         });
+        // Fixed URL only: the renderer cannot choose what opens.
+        ipcMain.handle(IPC.openDisclaimer, () => electron.shell.openExternal(DISCLAIMER_URL));
     }
 
     function quitAfterReply() {

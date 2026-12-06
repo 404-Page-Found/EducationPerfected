@@ -36,7 +36,9 @@ function fakeElectron() {
     const handlers = new Map();
     const listeners = new Map();
     const windows = [];
+    const opened = [];
     const electron = {
+        shell: { openExternal: url => { opened.push(url); return Promise.resolve(); } },
         app: {
             quit: () => { listeners.set('quit-called', true); },
             on: (name, fn) => listeners.set(name, fn),
@@ -59,28 +61,41 @@ function fakeElectron() {
             _handlers: handlers,
         },
     };
-    return { electron, handlers, listeners, windows };
+    return { electron, handlers, listeners, windows, opened };
 }
 
-// Flags any remote target the renderer could load or navigate to. Decodes HTML
-// character references and drops tab/newline first, as browsers do before
-// resolving URLs, and checks every candidate in a srcset.
+// Flags any remote target the renderer could load or navigate to. Decodes the
+// character references browsers apply to attribute values, then checks every
+// URL-bearing attribute (quoted, unquoted or each srcset candidate), meta refresh
+// targets and CSS url()/@import. Plain-text URLs such as a disclaimer link are allowed.
+const NAMED_REFERENCES = { tab: '\t', newline: '\n', colon: ':', sol: '/' };
+const URL_ATTRIBUTES = new Set(['src', 'href', 'poster', 'data', 'manifest', 'action', 'formaction', 'background', 'xlink:href', 'codebase', 'cite', 'longdesc', 'icon', 'ping', 'lowsrc', 'dynsrc']);
+
 function hasRemoteTarget(markup) {
     const decoded = markup
         .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
         .replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(Number(dec)))
-        .replace(/&colon;/gi, ':')
-        .replace(/&sol;/gi, '/')
-        .replace(/[\t\n\r]/g, '');
-    const remoteAttr = /\b(?:src|srcset|href|poster|data|manifest|action|formaction|background|xlink:href)\s*=\s*["']?\s*(?:https?:)?\/\//i;
-    const srcsetCandidates = /\bsrcset\s*=\s*["'][^"']*\/\//i;
-    const remoteCss = /url\(\s*["']?\s*(?:https?:)?\/\/|@import\s+(?:url\(\s*)?["']?\s*(?:https?:)?\/\//i;
-    return remoteAttr.test(decoded) || srcsetCandidates.test(decoded) || remoteCss.test(decoded);
+        .replace(/&(tab|newline|colon|sol);?/gi, (_, name) => NAMED_REFERENCES[name.toLowerCase()]);
+    // Browsers drop whitespace and control characters from URLs and read backslashes as slashes.
+    const isRemote = value => /^(?:https?:)?\/\//i.test(value.replace(/[\u0000-\u0020'"]/g, '').replace(/\\/g, '/'));
+    for (const [, rawName, doubleQuoted, singleQuoted, bare] of decoded.matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+))/gi)) {
+        const name = rawName.toLowerCase();
+        const value = doubleQuoted ?? singleQuoted ?? bare;
+        if (URL_ATTRIBUTES.has(name) && isRemote(value)) return true;
+        const refresh = name === 'content' ? value.match(/\burl\s*=\s*(.*)$/i) : null;
+        if (refresh && isRemote(refresh[1])) return true;
+    }
+    for (const [, doubleQuoted, singleQuoted, bare] of decoded.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^>]*))/gi)) {
+        if ((doubleQuoted ?? singleQuoted ?? bare).split(',').some(isRemote)) return true;
+    }
+    for (const [, target] of decoded.matchAll(/\burl\(([^)]*)\)/gi)) if (isRemote(target)) return true;
+    for (const [, target] of decoded.matchAll(/@import\s*(?:url\()?([^;>]*)/gi)) if (isRemote(target)) return true;
+    return false;
 }
 
 async function main() {
     const { createElectronApp, IPC } = require('../app/main');
-    const { electron, handlers, listeners, windows } = fakeElectron();
+    const { electron, handlers, listeners, windows, opened } = fakeElectron();
     const session = fakeSession();
     createElectronApp({ electron, session }).start();
 
@@ -98,7 +113,7 @@ async function main() {
         [IPC.applyUpdate, 'applyUpdate', []],
     ];
     const byName = (a, b) => String(a).localeCompare(String(b));
-    assert.deepEqual([...handlers.keys()].sort(byName), expected.map(([channel]) => channel).sort(byName));
+    assert.deepEqual([...handlers.keys()].sort(byName), [...expected.map(([channel]) => channel), IPC.openDisclaimer].sort(byName));
     await new Promise(resolve => setImmediate(resolve)); // let start()'s setup probe land
     session.calls.length = 0;
     for (const [channel, , args] of expected) await handlers.get(channel)({}, ...args);
@@ -107,6 +122,8 @@ async function main() {
         if (method === 'saveLogin') return ['saveLogin', { email: args[0], password: args[1] }];
         return [method, ...args];
     }));
+    await handlers.get(IPC.openDisclaimer)({});
+    assert.deepEqual(opened, ['https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md']);
     console.log('ok ipc channel mapping');
 
     // The window is sandboxed, isolated and loads only the bundled renderer.
@@ -188,7 +205,7 @@ async function main() {
     assert.deepEqual(Object.keys(api).sort(byName), [
         'action', 'applyUpdate', 'checkUpdate', 'completeWizard', 'forgetLogin', 'getState',
         'onMaintenanceProgress', 'onReflectionRequest', 'onReflectionSettled', 'onState',
-        'refreshSetup', 'respondReflection', 'saveLogin', 'startSession',
+        'openDisclaimer', 'refreshSetup', 'respondReflection', 'saveLogin', 'startSession',
     ].sort(byName));
     await api.action('start', undefined);
     await api.saveLogin('a@b.c', 'pw');
@@ -211,9 +228,18 @@ async function main() {
     assert.equal(hasRemoteTarget('<img src=//evil.example/x.png>'), true);
     assert.equal(hasRemoteTarget('<img src="https&#x3a;//evil.example">'), true);
     assert.equal(hasRemoteTarget('<img src=" https://evil.example">'), true);
+    assert.equal(hasRemoteTarget('<a href="&Tab;https://example.com">'), true);
+    assert.equal(hasRemoteTarget('<img src="\\\\evil.example/x.png">'), true);
     assert.equal(hasRemoteTarget('<img srcset="local.png 1x, https://evil.example 2x">'), true);
+    assert.equal(hasRemoteTarget('<img srcset="a\'b.png 1x, https://example.com/b.png 2x">'), true);
+    assert.equal(hasRemoteTarget('<img srcset=a.png 1x, https://evil.example 2x>'), true);
+    assert.equal(hasRemoteTarget('<meta http-equiv="refresh" content="0; URL=https://example.com">'), true);
+    assert.equal(hasRemoteTarget('<meta http-equiv="refresh" content="0; url=local.html">'), false);
     assert.equal(hasRemoteTarget('<div style="background:url( \'https://evil.example/a.png\' )">'), true);
+    assert.equal(hasRemoteTarget('<style>@import url("//evil.example/a.css");</style>'), true);
     assert.equal(hasRemoteTarget('<img src="icon.png" srcset="a.png 1x, b.png 2x">'), false);
+    assert.equal(hasRemoteTarget('<img srcset="icons//a.png 1x, icons/b.png 2x">'), false);
+    assert.equal(hasRemoteTarget('<p>Full text: https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md</p>'), false);
     assert.doesNotMatch(RENDERER_CSP, /https?:/);
     console.log('ok renderer sources and CSP');
 
