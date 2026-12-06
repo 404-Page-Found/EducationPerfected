@@ -64,40 +64,38 @@ function fakeElectron() {
     return { electron, handlers, listeners, windows, opened };
 }
 
-// Flags any remote target the renderer could load or navigate to. Decodes the
-// character references browsers apply to attribute values, then checks every
-// URL-bearing attribute (quoted, unquoted or each srcset candidate), meta refresh
-// targets and CSS url()/@import. Plain-text URLs such as a disclaimer link are allowed.
+// Flags any remote target the renderer could load or navigate to. The check is
+// fail-closed: every tag and every style/script element is scanned whole, after
+// decoding the character and CSS escapes a browser would resolve, so any URL-like
+// token there counts. Text outside tags is not loaded, so a plain-text disclaimer
+// link is allowed. A '<' that does not open a complete tag also fails the check.
 const NAMED_REFERENCES = { tab: '\t', newline: '\n', colon: ':', sol: '/' };
-const URL_ATTRIBUTES = new Set(['src', 'href', 'poster', 'data', 'manifest', 'action', 'formaction', 'background', 'xlink:href', 'codebase', 'cite', 'longdesc', 'icon', 'ping', 'lowsrc', 'dynsrc']);
+const toCharacter = codePoint => (codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : '\ufffd');
 
 function decodeReferences(value) {
     return value
-        .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-        .replace(/&#(\d+);?/g, (_, dec) => String.fromCodePoint(Number(dec)))
+        .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => toCharacter(parseInt(hex, 16)))
+        .replace(/&#(\d+);?/g, (_, dec) => toCharacter(Number(dec)))
         .replace(/&(tab|newline|colon|sol);?/gi, (_, name) => NAMED_REFERENCES[name.toLowerCase()]);
 }
 
-function hasRemoteTarget(markup) {
-    // Browsers drop whitespace and control characters from URLs and read backslashes as slashes.
-    const isRemote = decoded => /^(?:https?:)?\/\//i.test(decoded.replace(/[\u0000-\u0020'"]/g, '').replace(/\\/g, '/'));
-    // Attributes are located in the raw markup, as the HTML parser does; only their values are decoded.
-    for (const [, rawName, doubleQuoted, singleQuoted, bare] of markup.matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>`]+))/gi)) {
-        const name = rawName.toLowerCase();
-        const value = decodeReferences(doubleQuoted ?? singleQuoted ?? bare);
-        // A ping attribute is a list of URLs; each token is a separate target.
-        const targets = name === 'ping' ? value.split(/[\u0000-\u0020]+/) : [value];
-        if (URL_ATTRIBUTES.has(name) && targets.some(isRemote)) return true;
-        const refresh = name === 'content' ? value.match(/\burl\s*=\s*(.*)$/i) : null;
-        if (refresh && isRemote(refresh[1])) return true;
-    }
-    for (const [, doubleQuoted, singleQuoted, bare] of markup.matchAll(/\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^>]*))/gi)) {
-        if (decodeReferences(doubleQuoted ?? singleQuoted ?? bare).split(',').some(isRemote)) return true;
-    }
-    for (const [, target] of markup.matchAll(/\burl\(([^)]*)\)/gi)) if (isRemote(decodeReferences(target))) return true;
-    for (const [, target] of markup.matchAll(/@import\s*(?:url\()?([^;>]*)/gi)) if (isRemote(decodeReferences(target))) return true;
-    return false;
+function looksRemote(text) {
+    const decoded = decodeReferences(text);
+    // CSS escapes such as \2f are a second reading; backslashes are read as slashes in both.
+    const cssDecoded = decoded.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => toCharacter(parseInt(hex, 16)));
+    return [decoded, cssDecoded].some(value => /(?:https?|wss?|ftp):|\/\//i.test(value.replace(/[\u0000-\u0020\u007f]/g, '').replace(/\\/g, '/')));
 }
+
+function hasRemoteTarget(markup) {
+    const RAW_TEXT = /<(style|script)\b[\s\S]*?<\/\1\s*>/gi;
+    for (const [element] of markup.matchAll(RAW_TEXT)) if (looksRemote(element)) return true;
+    const outsideRawText = markup.replace(RAW_TEXT, '');
+    // Quote-aware, so a '>' inside an attribute value does not end the tag early.
+    const TAG = /<[a-zA-Z!/?](?:[^>"']|"[^"]*"|'[^']*')*>/g;
+    for (const [tag] of outsideRawText.matchAll(TAG)) if (looksRemote(tag)) return true;
+    return outsideRawText.replace(TAG, '').includes('<');
+}
+
 
 async function main() {
     const { createElectronApp, IPC } = require('../app/main');
@@ -242,12 +240,16 @@ async function main() {
     assert.equal(hasRemoteTarget('<meta http-equiv="refresh" content="0; URL=https://example.com">'), true);
     assert.equal(hasRemoteTarget('<meta http-equiv="refresh" content="0; url=local.html">'), false);
     assert.equal(hasRemoteTarget('<div style="background:url( \'https://evil.example/a.png\' )">'), true);
+    assert.equal(hasRemoteTarget('<div style="background:u&#114;l(https://example.com/x.png)">'), true);
     assert.equal(hasRemoteTarget('<style>@import url("//evil.example/a.css");</style>'), true);
+    assert.equal(hasRemoteTarget('<script src="https://evil.example/x.js"></script>'), true);
     assert.equal(hasRemoteTarget('<img src="icon.png" srcset="a.png 1x, b.png 2x">'), false);
-    assert.equal(hasRemoteTarget('<img srcset="icons//a.png 1x, icons/b.png 2x">'), false);
+    assert.equal(hasRemoteTarget('<img srcset="icons//a.png 1x, icons/b.png 2x">'), true); // any // in a tag fails closed
     assert.equal(hasRemoteTarget('<a ping="icons/a.png https://evil.example/t">'), true);
     assert.equal(hasRemoteTarget('<a ping="a.html b.html">'), false);
-    assert.equal(hasRemoteTarget('<img alt="a &quot; src=&quot;https://example.com">'), false);
+    assert.equal(hasRemoteTarget('<img alt="x>" src="https://evil.example/x.png">'), true);
+    assert.equal(hasRemoteTarget('<img alt="&#99999999;" src="local.png">'), false);
+    assert.equal(hasRemoteTarget('<p>a < b</p>'), true); // unparseable markup fails closed
     assert.equal(hasRemoteTarget('<p>Full text: https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md</p>'), false);
     assert.doesNotMatch(RENDERER_CSP, /https?:/);
     console.log('ok renderer sources and CSP');

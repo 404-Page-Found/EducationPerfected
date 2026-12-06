@@ -392,8 +392,13 @@ $('forget-login').addEventListener('click', async () => {
 
 for (const id of ['open-disclaimer', 'settings-open-disclaimer']) {
     $(id).addEventListener('click', async () => {
-        try { await api.openDisclaimer(); }
-        catch (error) { showRailAlert(String(error?.message ? error.message : error)); }
+        try { await api.openDisclaimer(); $('disclaimer-error').hidden = true; }
+        catch (error) {
+            // The footer is outside every screen, so this shows in loading, setup and failed states too.
+            const errorBox = $('disclaimer-error');
+            errorBox.textContent = String(error?.message ? error.message : error);
+            errorBox.hidden = false;
+        }
     });
 }
 

@@ -90,6 +90,9 @@ jobs:
           & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="addtopath" "/DIR=$refusedDir" "/LOG=$env:TEMP\ep-proof-refused.log" | Out-Host
           if ($LASTEXITCODE -eq 0) { throw 'unaccepted silent install was not refused' }
           if (Test-Path (Join-Path $refusedDir 'unins000.exe')) { throw 'refused install still created files' }
+          # The refusal exit code is expected; end the step successfully so the
+          # later proofs run instead of failing on the native $LASTEXITCODE.
+          exit 0
       - name: Install silently into a non-ASCII directory with the PATH task
         shell: pwsh
         run: |
