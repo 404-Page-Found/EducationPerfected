@@ -273,11 +273,15 @@ function showMessage(text, isError) {
     el.classList.toggle('error', Boolean(isError));
     // #action-message hides with the collapsed pane, so rail action failures
     // also surface as a small alert icon whose tooltip carries the message.
+    showRailAlert(text && isError ? text : '');
+}
+
+// The rail stays visible on the loading, setup and failed screens too.
+function showRailAlert(text) {
     const railMessage = $('rail-message');
-    const showInRail = Boolean(text && isError);
-    railMessage.hidden = !showInRail;
-    railMessage.title = showInRail ? text : '';
-    $('rail-message-text').textContent = showInRail ? text : '';
+    railMessage.hidden = !text;
+    railMessage.title = text || '';
+    $('rail-message-text').textContent = text || '';
 }
 
 // --- Actions ---
@@ -389,7 +393,7 @@ $('forget-login').addEventListener('click', async () => {
 for (const id of ['open-disclaimer', 'settings-open-disclaimer']) {
     $(id).addEventListener('click', async () => {
         try { await api.openDisclaimer(); }
-        catch (error) { showMessage(String(error?.message ? error.message : error), true); }
+        catch (error) { showRailAlert(String(error?.message ? error.message : error)); }
     });
 }
 
