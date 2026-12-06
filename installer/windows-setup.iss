@@ -1,9 +1,11 @@
 ; Per-user EducationPerfected installer for Windows. No administrator rights.
 ; Compiled by the Publish candidate lane with /DAppVersion, /DSourceExe and /DAppPayload (installer-compile-check compiles it with a stub on PRs).
 ; Disclaimer acceptance: LicenseFile=disclaimer.txt shows the acceptance page on
-; interactive installs. Silent runs (/SILENT, used by the in-app updater) skip
-; wizard pages by Inno Setup design, so they reuse the acceptance from the
-; initial interactive install and do not re-prompt; see docs/install-and-update.md.
+; interactive installs, which then write disclaimer-accepted.txt. Silent runs
+; (/SILENT, used by the in-app updater) skip wizard pages by Inno Setup design, so
+; InitializeSetup refuses them unless that record exists. Builds from before the
+; acceptance page have no record: their first update must be run interactively.
+; See docs/install-and-update.md.
 [Setup]
 AppId={{5C0EDD47-9C42-5901-AF48-2393F39A36CD}
 AppName=EducationPerfected
@@ -54,6 +56,7 @@ Type: files; Name: "{group}\Uninstall EducationPerfected.lnk"
 
 [UninstallDelete]
 Type: files; Name: "{app}\educationperfected-install.json"
+Type: files; Name: "{app}\disclaimer-accepted.txt"
 Type: files; Name: "{app}\educationperfected.exe.backup"
 Type: files; Name: "{app}\educationperfected.exe.update-result"
 Type: files; Name: "{app}\educationperfected.exe.update.lock"
@@ -184,6 +187,19 @@ begin
     if WizardIsTaskSelected('addtopath') then
       AddAppToPath;
     WriteInstallRecord;
+    { Only an interactive run shows the acceptance page, so only it can write the record. }
+    if not WizardSilent then
+      SaveStringToFile(ExpandConstant('{app}\disclaimer-accepted.txt'), 'Disclaimer accepted (Last updated: 29 November 2026).' + #13#10, False);
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+  if WizardSilent and not FileExists(ExpandConstant('{localappdata}\Programs\EducationPerfected\disclaimer-accepted.txt')) then
+  begin
+    MsgBox('EducationPerfected has not been accepted for this install. Run the installer without /SILENT once to accept the disclaimer, then update again.', mbError, MB_OK);
+    Result := False;
   end;
 end;
 
