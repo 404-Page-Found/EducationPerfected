@@ -1,5 +1,14 @@
 # Changelog
 
+## v2026.12.6
+
+Full PR list: [v2026.11.30...v2026.12.6](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.11.30...v2026.12.6).
+
+- Task support reports: every round handler stop now reports a fixed guard code instead of `unknown` (#453, refs #448, #449, #450, #451, #452, #397). The choice, multi-select and gaps handlers returned free-text stop messages without a machine reason, so their handler-stopped reports all said guard `unknown`. Every stop site now carries a code from the fixed vocabulary, and the three renderer-association refusals name their refusing family (`plain-block-association`, `formula-association`, `renderer-shape`). No acceptance or stop condition changed.
+- Support reports for unknown and unsupported task types now carry a content-free per-component inventory (#455, #456): for each component, up to 8, its allowlisted type code, the Marked and AllowMultiSelect flags, the option count and visible control counts. The report schema stays at 1, with the inventory as an extra key on the detailed report. Assessments are excluded, and no question text, options or answers are sent. The relay must be redeployed to accept the inventory key.
+- New `save-credentials` command saves or replaces the login in the OS credential store without downloading Chrome, launching a browser or answering anything (#458). Cancelling with an empty email leaves an existing login untouched, and the password is never printed. The desktop Settings panel now has a Save login / Replace saved login form next to Forget saved login.
+- README: added a Screenshots section with the landing page, the desktop app on first run and the CLI beside its browser (#462).
+
 ## v2026.11.30
 
 Full PR list: [v2026.11.29...v2026.11.30](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.11.29...v2026.11.30).
