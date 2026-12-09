@@ -70,7 +70,7 @@
         if (!response.ok) return done(null);
         response.json().then(
           function (data) {
-            var tag = data && data.tag_name;
+            var tag = data?.tag_name;
             if (typeof tag !== "string" || !/^v\d+\.\d+\.\d+$/.test(tag)) {
               return done(null);
             }
@@ -80,7 +80,7 @@
             var assets = Array.isArray(data.assets) ? data.assets : [];
             var names = {};
             for (var i = 0; i < assets.length; i++) {
-              names[assets[i] && assets[i].name] = true;
+              names[assets[i]?.name] = true;
             }
             for (var id in packages) {
               if (!names[packages[id]]) return done(null);
@@ -123,7 +123,7 @@
 
   function detectOS() {
     var platform =
-      (navigator.userAgentData && navigator.userAgentData.platform) ||
+      (navigator.userAgentData?.platform) ||
       navigator.platform ||
       "";
     var ua = navigator.userAgent || "";
@@ -139,7 +139,7 @@
   }
 
   function detectArm64(done) {
-    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    if (navigator.userAgentData?.getHighEntropyValues) {
       navigator.userAgentData.getHighEntropyValues(["architecture"]).then(
         function (values) {
           if (values.architecture === "arm") return done(true);

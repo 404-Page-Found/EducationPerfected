@@ -178,7 +178,7 @@ const byName = (a, b) => a.localeCompare(b);
     const inv = [{ type: 'LONG_ANSWER_COMPONENT', marked: 1, multi: -1, options: 0, controls: { inputs: 0, textareas: 1, selects: 0, editable: 0, canvases: 0, buttons: 19 } }];
     const detail2 = (over = {}) => { const d = JSON.parse(detail({ guard: 'unknown', guard_counts: {} })); d.inventory = inv; return JSON.stringify({ ...d, ...over }); };
     const okInv = validate(detail2());
-    assert.ok(okInv && okInv.detail.inventory.length === 1 && okInv.detail.inventory[0].controls.buttons === 19, 'schema 1 inventory accepted');
+    assert.ok(okInv?.detail.inventory.length === 1 && okInv.detail.inventory[0].controls.buttons === 19, 'schema 1 inventory accepted');
     assert.equal(validate(detail2({ schema: 2 })), null, 'schema stays 1');
     const badInv = [
         detail2({ inventory: [{ type: 'What is the French for dog', marked: 1, multi: 0, options: 0, controls: { inputs: 0, textareas: 0, selects: 0, editable: 0, canvases: 0, buttons: 0 } }] }),
@@ -202,7 +202,7 @@ const byName = (a, b) => a.localeCompare(b);
     // A handler stop: any known task type, reason handler-stopped, branch handler-stop.
     const stopBody = (over = {}) => detail({ task_type: 'dropdown-numberbox', reason: 'handler-stopped', branch: 'handler-stop', guard: 'changed-before-submit', guard_counts: { 'phase.submit': 1 }, ...over });
     const stopOk = validate(stopBody());
-    assert.ok(stopOk && stopOk.detail.branch === 'handler-stop' && stopOk.task_type === 'dropdown-numberbox');
+    assert.ok(stopOk?.detail.branch === 'handler-stop' && stopOk.task_type === 'dropdown-numberbox');
     for (const task_type of TASK_TYPES.filter(t => t !== 'unsupported' && t !== 'unknown')) assert.ok(validate(stopBody({ task_type })), 'stop accepted for ' + task_type);
     for (const over of [{ branch: 'other' }, { reason: 'no-handler' }, { task_type: 'unsupported' }, { task_type: 'unknown' }, { task_type: 'What is dog' }]) assert.equal(validate(stopBody(over)), null, 'rejected stop ' + JSON.stringify(over));
     assert.equal(validate(detail({ branch: 'handler-stop' })), null, 'unsupported rounds cannot use the stop branch');

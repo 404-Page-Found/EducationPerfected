@@ -81,7 +81,7 @@ async function proveUninstallHandoff() {
         // unins000 running is the regression assertion for "the app quits but
         // the uninstaller never starts". tasklist avoids a WMI dependency.
         const list = spawnSync(system32('tasklist.exe'), ['/FI', 'IMAGENAME eq unins000.exe', '/NH'], { encoding: 'utf8' });
-        if (list.stdout && list.stdout.includes('unins000.exe')) { seen = true; break }
+        if (list.stdout?.includes('unins000.exe')) { seen = true; break }
         const text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
         if (/FAILED to start the uninstaller|uninstaller exit code/.test(text)) break;
         await sleep(2000);

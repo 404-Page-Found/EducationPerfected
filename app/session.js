@@ -177,7 +177,7 @@ function createAppSession({
             pendingReflection.unregister = typeof onCancel === 'function'
                 ? onCancel(() => settlePendingReflection(false, false))
                 : null;
-            emit('reflection-request', { id, key: approval && approval.key });
+            emit('reflection-request', { id, key: approval?.key });
         });
     }
 
@@ -197,7 +197,7 @@ function createAppSession({
     function readWizardDone() {
         try {
             const record = JSON.parse(fs.readFileSync(wizardFile(), 'utf8'));
-            return record && record.version === 1 && record.wizardDone === true;
+            return record?.version === 1 && record.wizardDone === true;
         } catch { return false; }
     }
     function markWizardDone() {

@@ -63,12 +63,12 @@ const DASH_QUESTION = {
         // lesson refusal, never naming Dash
         await page.setContent('<input class="number-box-component">');
         await page.evaluate(STUB, { gameMode: null, isDash: true, _currentQuestion: {} });
-        refuseByName((await page.evaluate(readInputBoxesInPage, null, 'descriptor', NUMBER_BOX_CONFIG) || {}).descriptor, 'numberbox');
+        refuseByName((await page.evaluate(readInputBoxesInPage, null, 'descriptor', NUMBER_BOX_CONFIG))?.descriptor, 'numberbox');
 
         // text boxes share the reader and its Dash guard
         await page.setContent('<input class="text-box-component">');
         await page.evaluate(STUB, { gameMode: null, isDash: true, _currentQuestion: {} });
-        refuseByName((await page.evaluate(readInputBoxesInPage, null, 'descriptor', TEXTBOX_CONFIG) || {}).descriptor, 'textbox');
+        refuseByName((await page.evaluate(readInputBoxesInPage, null, 'descriptor', TEXTBOX_CONFIG))?.descriptor, 'textbox');
 
         // A non-Dash classic model stays accepted (no isDash flag): the guard
         // must not block ordinary classic tasks.

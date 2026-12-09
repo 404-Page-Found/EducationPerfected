@@ -438,7 +438,7 @@ void (async () => {
         render(state);
         // Same behaviour as running the CLI: once the wizard has been completed,
         // the browser opens for sign-in without another click.
-        const probed = state.setup && state.setup.browserReady === null ? await api.refreshSetup() : state;
+        const probed = state.setup?.browserReady === null ? await api.refreshSetup() : state;
         render(probed);
         if (probed.setup.wizardDone && probed.session === 'idle' && !startedOnce) {
             startedOnce = true;

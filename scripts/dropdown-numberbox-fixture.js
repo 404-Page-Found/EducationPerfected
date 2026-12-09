@@ -40,7 +40,7 @@ function installDropdownNumberBoxFixture(variant, numberBoxDefinition, textBoxIt
     const preserveMultiSurface = () => {
         Object.assign(base, q.cachedRenderers?.[1]?.identifiedComponents?.baseComponents || {});
         q.cachedRenderers = { 1: { identifiedComponents: { baseComponents: base } } };
-        const multiDef = (q.questionDef.Components || []).find(c => c && c.ComponentTypeCode === 'MULTICHOICE_COMPONENT');
+        const multiDef = (q.questionDef.Components || []).find(c => c?.ComponentTypeCode === 'MULTICHOICE_COMPONENT');
         if (multiDef) multiDef.Marked = variant === 'unmarked' ? 0 : 1;
     };
     if (keepMulti) { preserveMultiSurface(); } else {

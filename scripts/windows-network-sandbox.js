@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 function assertNetworkSandbox(text,histograms){
  const row=text.split(/\r?\n/).map(line=>line.split('\t')).find(cells=>cells[2]==='Network Service');
- assert.ok(row&&row[3]==='Network'&&row.some(cell=>/^(?:➕)?S-1-15-2-\d+(?:-\d+){6}$/.test(cell.trim())),'Windows Network Service must run in Network sandbox with an AppContainer SID');
+ assert.ok(row?.[3]==='Network'&&row.some(cell=>/^(?:➕)?S-1-15-2-\d+(?:-\d+){6}$/.test(cell.trim())),'Windows Network Service must run in Network sandbox with an AppContainer SID');
  for(const item of histograms)assert.ok(item.known&&item.count===0,'Windows Network Service must have no launch-failure samples');
  return {sandbox:'Network',appContainer:true,noRecordedLaunchFailures:true};
 }
