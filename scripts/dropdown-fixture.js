@@ -18,8 +18,7 @@ function installDropdownFixture(count=5,variant){
             let j=i+1;
             while(j<n&&template.codePointAt(j)!==125)j++;
             if(j>=n||j===i+1){i++;continue;}
-            out.push(template.slice(textStart,i));
-            out.push(template.slice(i,j+1));
+            out.push(template.slice(textStart,i), template.slice(i,j+1));
             i=j+1;textStart=i;
         }
         out.push(template.slice(textStart));

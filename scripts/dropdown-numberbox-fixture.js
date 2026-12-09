@@ -88,7 +88,7 @@ function installDropdownNumberBoxFixture(variant, numberBoxDefinition, textBoxIt
         { id: 'box-5', answer: '0.25', definition: { RoundingTypeCode: 'DP', RoundingAmount: 2 } },
     ];
     const addNumberBox = item => {
-        const def = Object.assign({ ComponentTypeCode: 'NUMBER_BOX_COMPONENT', ComponentID: item.id, Marked: marked, InitialText: '', Options: [item.raw || item.answer] }, numberBoxDefinition, item.definition);
+        const def = { ComponentTypeCode: 'NUMBER_BOX_COMPONENT', ComponentID: item.id, Marked: marked, InitialText: '', Options: [item.raw || item.answer], ...numberBoxDefinition, ...item.definition };
         q.questionDef.Components.unshift(def); // Metadata order deliberately differs from DOM.
         const input = document.createElement('input');
         input.className = 'number-box-component';
@@ -97,7 +97,7 @@ function installDropdownNumberBoxFixture(variant, numberBoxDefinition, textBoxIt
         const visual = document.createElement('span');
         visual.appendChild(input);
         group.append(document.createTextNode(' Round: '), visual);
-        const metadataInstance = JSON.parse(JSON.stringify(def));
+        const metadataInstance = structuredClone(def);
         const state = { metadataInstance, answerOptions: [item.answer], optionsInjector: def.Options.map(injectorFrom), variableOptions: [{ Code: 'synthetic-case', Value: 'true' }], injectedInitialText: '', userAnswer: '', isUserAnswerSet: false };
         const component = { id: item.id, componentState: state, visualElement: visual, textBox: input, renderingParameters: { mode: 1 }, marked: 1 };
         base[item.id] = [component];
@@ -112,12 +112,12 @@ function installDropdownNumberBoxFixture(variant, numberBoxDefinition, textBoxIt
     // Optional third surface: one lesson text box (EP chunk606
     // NewTextBoxComponent: visualElement IS the input, never wrapped).
     const addTextBox = () => {
-        const def = Object.assign({ ComponentTypeCode: 'TEXT_BOX_COMPONENT', ComponentID: textBoxItem.id, Marked: marked, InitialText: '', Options: [textBoxItem.raw || textBoxItem.answer] }, { CaseSensitive: true, MarkPunctuation: false, IgnoredCharacters: '' });
+        const def = { ComponentTypeCode: 'TEXT_BOX_COMPONENT', ComponentID: textBoxItem.id, Marked: marked, InitialText: '', Options: [textBoxItem.raw || textBoxItem.answer], CaseSensitive: true, MarkPunctuation: false, IgnoredCharacters: '' };
         q.questionDef.Components.unshift(def);
         const input = document.createElement('input');
         input.className = 'text-box-component';
         group.append(document.createTextNode(' Answer: '), input);
-        const metadataInstance = JSON.parse(JSON.stringify(def));
+        const metadataInstance = structuredClone(def);
         const state = { metadataInstance, answerOptions: [textBoxItem.answer], optionsInjector: def.Options.map(injectorFrom), variableOptions: [{ Code: 'synthetic-case', Value: 'true' }], injectedInitialText: '', userAnswer: '', isUserAnswerSet: false };
         base[textBoxItem.id] = [{ id: textBoxItem.id, componentState: state, visualElement: input, textBox: input, renderingParameters: { mode: 1 }, marked: 1 }];
         input.addEventListener('input', e => {

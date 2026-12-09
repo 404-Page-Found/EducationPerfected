@@ -4,7 +4,7 @@ const readline=require('node:readline/promises');
 const {observeDropdownInput}=require('../lib/dropdown-input-trace');
 function localVariant(argv){
     const named=argv.find(value=>value.startsWith('--variant='));
-    const separate=argv.findIndex(value=>value==='--variant');
+    const separate=argv.indexOf('--variant');
     const fallback=argv.includes('--f4-popup')?'f4-popup':'legacy';
     let variant=fallback;
     if(named)variant=named.slice('--variant='.length);

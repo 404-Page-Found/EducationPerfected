@@ -67,7 +67,7 @@ for(const mutation of ['manual','assessment','mixed','unmarked','missing','dupli
      'extraInGaps': () => { const wrap=document.createElement('div');wrap.className='fitg-component';const el=document.createElement('input');wrap.append(el);f.group.append(wrap); },
  };
  mActions[m]?.();
- if(m==='extraSelectsInGaps'){const wrap=document.createElement('div');wrap.className='fitg-component';f.group.append(wrap);for(const select of [...f.group.querySelectorAll('select')])wrap.append(select);
+ if(m==='extraSelectsInGaps'){const wrap=document.createElement('div');wrap.className='fitg-component';f.group.append(wrap);for(const select of f.group.querySelectorAll('select'))wrap.append(select);
  f.group.append(document.createElement('input'));}
  const mActions2 = {
      'rawMismatch': () => { f.q.questionDef.Components[0].Options=[]; },
@@ -102,7 +102,7 @@ for(const mutation of ['answer','identity','order','element','focus','ineffectiv
  await setup();d=await detectQuestion(page);
  await page.evaluate(m=>{const f=dropdownFixture,c=f.base['dropdown-0'][0];
  const mActions3 = {
-     'ineffective': () => { f.beforeKey=e=>e.preventDefault();return; },
+     'ineffective': () => { f.beforeKey=e=>e.preventDefault(); },
  };
  mActions3[m]?.();
  f.afterChange=()=>{

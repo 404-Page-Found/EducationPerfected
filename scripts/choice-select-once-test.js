@@ -7,8 +7,8 @@ const {installOnceFixture}=require('./choice-select-once-fixture');
 // Bounded-equivalence guard for the in-page bracket stripping in lib/choice-state.js
 // (SonarCloud S8786): each helper runs in a child process against adversarial input so a
 // super-linear regression cannot hang the test runner, mirroring choice-multi-test.js.
-const bracketProbe=(name)=>`;const strip=${name};
-const ref=s=>s.replace(/\\[[^\\]]*\\]/g,'');
+const bracketProbe=(name)=>String.raw`;const strip=${name};
+const ref=s=>s.replace(/\[[^\]]*\]/g,'');
 const cases=['','plain text','[multichoice id="7"]','a[b]c','a[b[c]d','a[b','[[x]]','x]y','[a][b]','keep [1] and [2]'];
 for(const c of cases){if(strip(c)!==ref(c)){console.error('mismatch',JSON.stringify(c),JSON.stringify(strip(c)),JSON.stringify(ref(c)));process.exit(1)}}
 const opens='['.repeat(120000)+' unmatched';if(strip(opens)!==opens)process.exit(1);

@@ -727,7 +727,7 @@ async function bootRealProgram(origin) {
         const wsEndpoint = await new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error(`index.js did not print its endpoint. Output so far:\n${output}`)), 60000);
             child.stdout.on('data', () => {
-                const match = output.match(/EP_WS_ENDPOINT=(\S+)/);
+                const match = /EP_WS_ENDPOINT=(\S+)/.exec(output);
                 if (match) { clearTimeout(timer); resolve(match[1]); }
             });
             child.on('exit', code => { clearTimeout(timer); reject(new Error(`index.js exited early (${code}). Output:\n${output}`)); });

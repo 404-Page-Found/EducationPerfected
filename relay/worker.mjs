@@ -17,7 +17,7 @@ export const REASONS = [
 // Reports stay schema 1 (Page's call, Dec 1): the per-component inventory
 // rides inside the schema-1 detailed report, not a new schema.
 export const SCHEMA = 1;
-const SCHEMAS = [1];
+const SCHEMAS = new Set([1]);
 // An unsupported-question refusal may also carry the shape of the round (still
 // schema 1), all from the fixed lists below. Four-field reports from older
 // builds stay valid.
@@ -143,7 +143,7 @@ export function validate(text) {
     const detailed = withInventory || keys === FIELDS_DETAIL.join(',') || keys === FIELDS_DETAIL_GUARD.join(',');
     if (!detailed && keys !== FIELDS.join(',')) return null;
     if (!TASK_TYPES.includes(data.task_type) || !REASONS.includes(data.reason)) return null;
-    if (!SCHEMAS.includes(data.schema)) return null;
+    if (!SCHEMAS.has(data.schema)) return null;
     if (typeof data.app_version !== 'string' || !VERSION_RE.test(data.app_version)) return null;
     const report = { task_type: data.task_type, reason: data.reason, app_version: data.app_version };
     if (detailed) {
