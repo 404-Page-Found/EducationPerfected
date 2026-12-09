@@ -46,37 +46,40 @@ const eachSequential = (values, run) => values.reduce((previous, value) => previ
             'hiddenToken', 'classMismatch', 'selectedForeign', 'selectedDuplicate', 'extraHighlightElement', 'reviewMode'], async mutation => {
             await setup(); await page.evaluate(m => {
                 const f = highlightFixture;
-                if (m === 'gameMode') f.self.model.gameMode = 1;
-                if (m === 'assessment') f.self.model.gameMode = 2;
-                if (m === 'mixed') f.q.questionDef.Components.push({ ComponentTypeCode: 'TEXT_BOX_COMPONENT', ComponentID: 'x' });
-                if (m === 'secondHighlight') f.q.questionDef.Components.push({ ComponentTypeCode: 'HIGHLIGHT_COMPONENT', ComponentID: 'y' });
-                if (m === 'foreignEditable') { const i = document.createElement('input'); document.querySelector('#ep-question-container').append(i); }
-                if (m === 'editableInside') { const i = document.createElement('input'); f.element.append(i); }
-                if (m === 'wrongType') f.component.type = 'multichoice';
-                if (m === 'wrongId') f.component.id = 'other';
-                if (m === 'visualMismatch') f.component.visualElement = document.body;
-                if (m === 'metadataIdentity') f.state.metadata = structuredClone(f.comp);
-                if (m === 'noCached') f.q.cachedRenderers = { 1: { identifiedComponents: { baseComponents: {} } } };
-                if (m === 'ambiguousCached') f.q.cachedRenderers[1].identifiedComponents.baseComponents[f.comp.ComponentID].push(f.component);
-                if (m === 'noQuestionElement') f.state.questionElement = null;
-                if (m === 'elementMismatch') f.questionElement.element = document.body;
-                if (m === 'wrongState') f.questionElement.componentState = {};
-                if (m === 'runtimeUnmarked') f.component.marked = 2;
-                if (m === 'markedInvalid') f.comp.Marked = 5;
-                if (m === 'singleAnswerMulti') f.comp.SingleAnswerMode = true;
-                if (m === 'singleAnswerMalformed') f.comp.SingleAnswerMode = 'yes';
-                if (m === 'correctEmpty') f.comp.CorrectOptions = [];
-                if (m === 'correctString') f.comp.CorrectOptions = ['1', '2'];
-                if (m === 'correctOutOfRange') f.comp.CorrectOptions = [9];
-                if (m === 'correctDuplicate') f.comp.CorrectOptions = [1, 1];
-                if (m === 'correctFloat') f.comp.CorrectOptions = [1.5];
-                if (m === 'tokenIdMismatch') f.tokens[0].id = 'token-other-0';
-                if (m === 'hiddenToken') f.tokens[0].hidden = true;
-                if (m === 'classMismatch') f.tokens[1].classList.add('highlighted');
-                if (m === 'selectedForeign') f.questionElement.userSelectedOptions = [7];
-                if (m === 'selectedDuplicate') f.questionElement.userSelectedOptions = [1, 1];
-                if (m === 'extraHighlightElement') { const e = document.createElement('div'); e.className = 'highlight-input'; document.body.append(e); }
-                if (m === 'reviewMode') f.component.renderingParameters.mode = 2;
+                const mActions = {
+                    'gameMode': () => { f.self.model.gameMode = 1; },
+                    'assessment': () => { f.self.model.gameMode = 2; },
+                    'mixed': () => { f.q.questionDef.Components.push({ ComponentTypeCode: 'TEXT_BOX_COMPONENT', ComponentID: 'x' }); },
+                    'secondHighlight': () => { f.q.questionDef.Components.push({ ComponentTypeCode: 'HIGHLIGHT_COMPONENT', ComponentID: 'y' }); },
+                    'foreignEditable': () => { const i = document.createElement('input'); document.querySelector('#ep-question-container').append(i); },
+                    'editableInside': () => { const i = document.createElement('input'); f.element.append(i); },
+                    'wrongType': () => { f.component.type = 'multichoice'; },
+                    'wrongId': () => { f.component.id = 'other'; },
+                    'visualMismatch': () => { f.component.visualElement = document.body; },
+                    'metadataIdentity': () => { f.state.metadata = structuredClone(f.comp); },
+                    'noCached': () => { f.q.cachedRenderers = { 1: { identifiedComponents: { baseComponents: {} } } }; },
+                    'ambiguousCached': () => { f.q.cachedRenderers[1].identifiedComponents.baseComponents[f.comp.ComponentID].push(f.component); },
+                    'noQuestionElement': () => { f.state.questionElement = null; },
+                    'elementMismatch': () => { f.questionElement.element = document.body; },
+                    'wrongState': () => { f.questionElement.componentState = {}; },
+                    'runtimeUnmarked': () => { f.component.marked = 2; },
+                    'markedInvalid': () => { f.comp.Marked = 5; },
+                    'singleAnswerMulti': () => { f.comp.SingleAnswerMode = true; },
+                    'singleAnswerMalformed': () => { f.comp.SingleAnswerMode = 'yes'; },
+                    'correctEmpty': () => { f.comp.CorrectOptions = []; },
+                    'correctString': () => { f.comp.CorrectOptions = ['1', '2']; },
+                    'correctOutOfRange': () => { f.comp.CorrectOptions = [9]; },
+                    'correctDuplicate': () => { f.comp.CorrectOptions = [1, 1]; },
+                    'correctFloat': () => { f.comp.CorrectOptions = [1.5]; },
+                    'tokenIdMismatch': () => { f.tokens[0].id = 'token-other-0'; },
+                    'hiddenToken': () => { f.tokens[0].hidden = true; },
+                    'classMismatch': () => { f.tokens[1].classList.add('highlighted'); },
+                    'selectedForeign': () => { f.questionElement.userSelectedOptions = [7]; },
+                    'selectedDuplicate': () => { f.questionElement.userSelectedOptions = [1, 1]; },
+                    'extraHighlightElement': () => { const e = document.createElement('div'); e.className = 'highlight-input'; document.body.append(e); },
+                    'reviewMode': () => { f.component.renderingParameters.mode = 2; },
+                };
+                mActions[m]?.();
             }, mutation);
             const desc = await detectQuestion(page);
             assert.equal(desc.kind, 'unsupported', mutation + ': ' + JSON.stringify(desc));
@@ -88,9 +91,12 @@ const eachSequential = (values, run) => values.reduce((previous, value) => previ
         await eachSequential(['manual', 'markingUnknown', 'preselected'], async mutation => {
             await setup(); await page.evaluate(m => {
                 const f = highlightFixture;
-                if (m === 'manual') f.self.sectionData.activityGroup.isAutoMarked = false;
-                if (m === 'markingUnknown') delete f.self.sectionData.activityGroup.isAutoMarked;
-                if (m === 'preselected') { f.questionElement.userSelectedOptions = [1]; f.tokens[1].classList.add('highlighted'); }
+                const mActions2 = {
+                    'manual': () => { f.self.sectionData.activityGroup.isAutoMarked = false; },
+                    'markingUnknown': () => { delete f.self.sectionData.activityGroup.isAutoMarked; },
+                    'preselected': () => { f.questionElement.userSelectedOptions = [1]; f.tokens[1].classList.add('highlighted'); },
+                };
+                mActions2[m]?.();
             }, mutation);
             const desc = await detectQuestion(page);
             assert.equal(desc.kind, 'highlight', mutation);
@@ -102,15 +108,21 @@ const eachSequential = (values, run) => values.reduce((previous, value) => previ
         await eachSequential(['identity', 'answer', 'marking', 'ineffective', 'classTamper', 'extraSelection', 'submitReplacement', 'sameKeyNext'], async mutation => {
             await setup(); await page.evaluate(m => {
                 const f = highlightFixture;
-                if (m === 'ineffective') f.ignoreClicks = true;
-                if (m === 'sameKeyNext') f.keepSame = true;
+                const mActions3 = {
+                    'ineffective': () => { f.ignoreClicks = true; },
+                    'sameKeyNext': () => { f.keepSame = true; },
+                };
+                mActions3[m]?.();
                 f.afterClick = () => {
-                    if (m === 'identity') f.q.cachedRenderers[1].identifiedComponents.baseComponents[f.comp.ComponentID] = [{ ...f.component }];
-                    if (m === 'answer') f.comp.CorrectOptions = [0, 4];
-                    if (m === 'marking') f.self.sectionData.activityGroup.isAutoMarked = false;
-                    if (m === 'classTamper') f.tokens[1].classList.remove('highlighted');
-                    if (m === 'extraSelection') { f.questionElement.userSelectedOptions.push(4); f.tokens[4].classList.add('highlighted'); }
-                    if (m === 'submitReplacement') { const b = [...document.querySelectorAll('#sa-navigation-controls button')].find(x => x.textContent === 'Submit'); b?.remove(); }
+                    const mActions4 = {
+                        'identity': () => { f.q.cachedRenderers[1].identifiedComponents.baseComponents[f.comp.ComponentID] = [{ ...f.component }]; },
+                        'answer': () => { f.comp.CorrectOptions = [0, 4]; },
+                        'marking': () => { f.self.sectionData.activityGroup.isAutoMarked = false; },
+                        'classTamper': () => { f.tokens[1].classList.remove('highlighted'); },
+                        'extraSelection': () => { f.questionElement.userSelectedOptions.push(4); f.tokens[4].classList.add('highlighted'); },
+                        'submitReplacement': () => { const b = [...document.querySelectorAll('#sa-navigation-controls button')].find(x => x.textContent === 'Submit'); b?.remove(); },
+                    };
+                    mActions4[m]?.();
                 };
             }, mutation);
             const r = await playHighlightRound(page, await detectQuestion(page), { enter: true, timeout: 200 });
