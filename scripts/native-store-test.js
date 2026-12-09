@@ -40,7 +40,7 @@ const { credentialCommand } = require('../bin/cli');
         value=raw;await assert.rejects(()=>credentialCommand('--check-credentials',{store,output}),/invalid/);assert.equal(value,raw);
     }
     await assert.rejects(()=>credentialCommand('--check-credentials',{store:{read:async()=>{throw new Error('unavailable');},save:async()=>{throw new Error('must not write');},remove:async()=>{throw new Error('must not remove');}},output}),/unavailable/);
-    class BrokenEntry { constructor() { throw new Error('unavailable'); } }
+    function BrokenEntry() { throw new Error('unavailable'); }
     await assert.rejects(() => createCredentialStore({ Entry: BrokenEntry }).save(fixture), /unavailable/);
     console.log('Native-store contract: versioned atomic record, persistent Linux selection, malformed/empty/unavailable errors, setup/cancel/delete and no secret output passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

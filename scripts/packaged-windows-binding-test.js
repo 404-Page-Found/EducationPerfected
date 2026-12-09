@@ -39,7 +39,7 @@ const { createWindowsBinding } = require('../lib/packaged-windows-binding');
  worker.emit('message',{ok:true,value:null});worker.emit('exit',0);
  await assert.rejects(callbackFailed,error=>error.code==='EP_NATIVE_STORE'&&!error.message.includes('private'));
  assert.equal(idleFailure.hasLiveWorkers(),false);
- class ConstructorFailure {constructor(){throw new Error('secret constructor');}}
+ function ConstructorFailure(){throw new Error('secret constructor');}
  const broken=createWindowsBinding('/synthetic/keyring.node',{WorkerClass:ConstructorFailure});
  await assert.rejects(new broken.AsyncEntry('EducationPerfected','login-v1').getPassword(),error=>error.code==='EP_NATIVE_STORE'&&!error.message.includes('secret'));
  assert.equal(broken.hasLiveWorkers(),false);
