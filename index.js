@@ -2151,7 +2151,7 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
                 // EP swaps slides asynchronously: require the detected slide to
                 // hold still across two reads before clicking anything.
                 const again = await detectQuestion(page);
-                if (again === null || again.kind !== 'info-slide' || again.key !== descriptor.key) {
+                if (again?.kind !== 'info-slide' || again.key !== descriptor.key) {
                     console.log('Information slide changed during detection; re-reading it in a fresh pass.');
                     return true;
                 }

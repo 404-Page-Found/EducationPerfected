@@ -41,7 +41,7 @@ function makeDeps(overrides = {}) {
             saved: null,
             async read() { return this.saved; },
             async save(record) {
-                if (!record || !record.email || !record.password) throw new Error('Email and password are required.');
+                if (!record?.email || !record.password) throw new Error('Email and password are required.');
                 this.saved = record;
             },
             async remove() { this.saved = null; return true; },

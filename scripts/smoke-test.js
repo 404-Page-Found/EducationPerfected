@@ -39,7 +39,7 @@ async function loginAndReachDashboard(page, origin) {
     const fields = await page.evaluate((u, p) => {
         const user = document.querySelector(u);
         const pass = document.querySelector(p);
-        return { user: user && user.value, pass: pass && pass.value, enabled: !user.disabled && !pass.disabled };
+        return { user: user?.value, pass: pass?.value, enabled: !user.disabled && !pass.disabled };
     }, '#loginId', '#password');
     assert.equal(fields.user, 'someone@example.com');
     assert.equal(fields.pass, 'not-a-real-password');
@@ -383,7 +383,7 @@ async function testPageGoneError(page) {
     const closed = await page.evaluate(() => 1).then(() => null).catch(e => e);
     const pageGone = /detached Frame|Execution context was destroyed|Cannot find context|Target closed|Session closed|Browser has been closed|Navigating was not successful/i;
     assert.ok(closed && pageGone.test(closed.message),
-        `closing the page yields a recognisable error, got: ${closed && closed.message}`);
+        `closing the page yields a recognisable error, got: ${closed?.message}`);
     check(`closing the page produces an isPageGoneError-style message ("${closed.message}")`);
 }
 

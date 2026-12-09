@@ -393,7 +393,7 @@ async function testControlAssociation(page, origin) {
     assert.equal(await clickVisibleButton(page, 'Submit', d), 'ambiguous');
     await page.evaluate(() => {
         const original = window.angular;
-        window.angular = { element: el => el && el.id === 'sa-navigation-controls'
+        window.angular = { element: el => el?.id === 'sa-navigation-controls'
             ? { scope: () => ({ self: { model: { gameMode: 3, _currentQuestion: {} } } }) } : original.element(el) };
     });
     assert.equal(await clickVisibleButton(page, 'Submit', d), 'unassociated');

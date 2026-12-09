@@ -116,7 +116,7 @@ function createElectronApp({ electron, session }) {
         // webview guest through an inline style; a style-src without inline allowance leaves the
         // guest at its default 150px height and the pane clips. Scripts load only from the app.
         const rendererPolicy = RENDERER_CSP;
-        const rendererSession = electron.session && electron.session.defaultSession;
+        const rendererSession = electron.session?.defaultSession;
         if (rendererSession?.webRequest) rendererSession.webRequest.onHeadersReceived({ urls: ['file://*/*'] }, (details, callback) => {
             callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [rendererPolicy] } });
         });
@@ -311,7 +311,7 @@ function startElectronApp() {
     const electron = require('electron');
     let forwardedEvent = null;
     const session = createAppSession({
-        onEvent: (name, payload) => forwardedEvent && forwardedEvent(name, payload),
+        onEvent: (name, payload) => forwardedEvent?.(name, payload),
         devtoolsEndpoint: () => readDevtoolsEndpoint(electron.app),
     });
     session.setOnEvent = fn => { forwardedEvent = fn; };

@@ -232,7 +232,7 @@ async function uninstallCommand({store,ownDirectory,cleanupOwn,home,executable=p
  const plan=removalPlan(install,{platform,executable});
  const log=path.join(tmpDir,'educationperfected-uninstall.log');
  // The setup exe's own uninstaller owns the whole flow, including its prompts.
- if(plan&&plan.kind==='inno')return runInnoUninstall({plan,confirmInno,output,pid,log,tmpDir,env,spawnDetached,waitForHelperReady});
+ if(plan?.kind==='inno')return runInnoUninstall({plan,confirmInno,output,pid,log,tmpDir,env,spawnDetached,waitForHelperReady});
  const choices=await confirm(undefined,undefined,plan?plan.detail:null);
  if(!choices||(!choices.login&&!choices.data&&!choices.browsers&&!choices.program)){output.write('Uninstall cancelled; no app data, browser downloads, saved login or program removed.\n');return {cancelled:true};}
  const root=storageRoot(home),release=acquireMaintenance(root);
