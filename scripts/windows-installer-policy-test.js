@@ -30,6 +30,7 @@ assert.ok(!iss.includes('ChangesUninstall'),'not a valid Inno directive; ISCC ab
 assert.ok(!iss.includes('StringChange'),'PATH removal matches whole ;-delimited entries, never substrings');
 assert.ok(iss.includes('WizardIsTaskSelected'),'task check uses the wizard-context function');
 assert.ok(iss.includes(String.raw`Type: files; Name: "{app}\educationperfected-install.json"`),'the Inno uninstaller removes the install record');
+assert.ok(iss.split('[UninstallDelete]')[1].split(/^\[/m)[0].includes('Type: filesandordirs; Name: "{app}"'),'the uninstaller removes the install folder even when a silent install pre-created it');
 assert.ok(!iss.includes('RegWriteStringValue'),'PATH writes must preserve REG_EXPAND_SZ');
 assert.ok(iss.includes('RegWriteExpandStringValue'),'PATH writes use RegWriteExpandStringValue');
 const icons = iss.split('[Icons]')[1].split('[')[0];
