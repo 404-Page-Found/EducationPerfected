@@ -37,7 +37,7 @@ function installGapsFixture(config = {}) {
     for (const [i,text] of state.hintsShown.entries()) {
         const el = document.createElement('div'); el.className = 'draggable question'; el.textContent = text;
         el.style.cssText='display:inline-block;padding:6px;margin:4px;border:1px solid #aaa';
-        el.tabIndex = i ? -1 : 0; el.setAttribute('data-draggable-index', String(i)); list.append(el);
+        el.tabIndex = i ? -1 : 0; el.dataset.draggableIndex = String(i); list.append(el);
         renderer.draggables.push({target:el});
         el.addEventListener('keydown', e => {
             if (!['Enter',' '].includes(e.key)) return;

@@ -10,7 +10,7 @@ payload="$4/app-payload"
 [[ -d "$payload" ]]
 # The app payload includes Electron's Chromium. Package file extraction installs
 # the browser; do not run the terminal CLI's separate Chrome download.
-case "$version" in (*[!0-9.]*|'') echo "version must be numeric parts"; exit 1;; esac
+case "$version" in (*[!0-9.]*|'') echo "version must be numeric parts"; exit 1;; (*) ;; esac
 identical() { cmp -s "$1" "$2" || { echo "package payload is not byte-identical to the validated candidate: $1"; exit 1; }; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -36,6 +36,7 @@ case "$target" in
 case "$target" in
       linux-x64) debarch=amd64; rpmarch=x86_64;;
       linux-arm64) debarch=arm64; rpmarch=aarch64;;
+      *) echo "unsupported target: $target"; exit 1;;
     esac
     command -v dpkg-deb >/dev/null || { echo "dpkg-deb not found on this runner"; exit 1; }
     work=$(mktemp -d)

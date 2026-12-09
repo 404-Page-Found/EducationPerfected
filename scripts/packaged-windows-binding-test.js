@@ -3,9 +3,10 @@ const { EventEmitter } = require('node:events');
 const { createWindowsBinding } = require('../lib/packaged-windows-binding');
 (async () => {
  let worker, data, constructed=0;
+ const track=instance=>{worker=instance;};
  class FakeWorker extends EventEmitter {
-  constructor(source,options) {super();constructed++;worker=this;data=options.workerData;}
-  unref() {}
+  constructor(source,options) {super();constructed++;track(this);data=options.workerData;}
+  unref() { /* fixture worker holds no handle to release */ }
   async terminate() {this.emit('exit',1);}
  }
  const binding=createWindowsBinding('/synthetic/keyring.node',{WorkerClass:FakeWorker,timeoutMs:100});
