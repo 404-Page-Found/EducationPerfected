@@ -11,7 +11,7 @@ payload="$4/app-payload"
 # The app payload includes Electron's Chromium. Package file extraction installs
 # the browser; do not run the terminal CLI's separate Chrome download.
 case "$version" in (*[!0-9.]*|'') echo "version must be numeric parts"; exit 1;; (*) ;; esac
-identical() { cmp -s "$1" "$2" || { echo "package payload is not byte-identical to the validated candidate: $1"; exit 1; }; }
+identical() { local left=$1 right=$2; cmp -s "$left" "$right" || { echo "package payload is not byte-identical to the validated candidate: $left"; exit 1; }; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 case "$target" in

@@ -227,7 +227,8 @@ function updateStatusLines(maintenance, update) {
         lines.push(`Update available: v${update.plan.version} (${size}). The app and the educationperfected command are updated together.`);
     } else if (update.upToDate) {
         const checked = update.checkedAt ? `, checked ${new Date(update.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
-        lines.push(`Up to date${update.latest ? ` (latest release: v${update.latest})` : ''}${checked}.`);
+        const latest = update.latest ? ` (latest release: v${update.latest})` : '';
+        lines.push(`Up to date${latest}${checked}.`);
     } else {
         lines.push('The app updates through the same verified OS installer that installed it.');
     }
