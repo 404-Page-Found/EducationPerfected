@@ -87,13 +87,31 @@ function looksRemote(text) {
 }
 
 function hasRemoteTarget(markup) {
-    const RAW_TEXT = /<(style|script)\b[\s\S]*?<\/\1\s*>/gi;
-    for (const [element] of markup.matchAll(RAW_TEXT)) if (looksRemote(element)) return true;
-    const outsideRawText = markup.replace(RAW_TEXT, '');
-    // Quote-aware, so a '>' inside an attribute value does not end the tag early.
-    const TAG = /<[a-zA-Z!/?](?:[^>"']|"[^"]*"|'[^']*')*>/g;
-    for (const [tag] of outsideRawText.matchAll(TAG)) if (looksRemote(tag)) return true;
-    return outsideRawText.replace(TAG, '').includes('<');
+    // Single pass over the markup: nothing is stripped out first, so no later
+    // text can be re-joined into a tag. Quote-aware, so a '>' inside an attribute
+    // value does not end the tag early.
+    const TAG = /<[a-zA-Z!/?](?:[^>"']|"[^"]*"|'[^']*')*>/y;
+    let index = 0;
+    while (index < markup.length) {
+        const start = markup.indexOf('<', index);
+        if (start === -1) return false;
+        TAG.lastIndex = start;
+        const match = TAG.exec(markup);
+        if (!match) return true; // a '<' that does not open a complete tag
+        const tag = match[0];
+        if (looksRemote(tag)) return true;
+        index = start + tag.length;
+        const raw = /^<(style|script)\b/i.exec(tag);
+        if (raw) {
+            // Raw text runs to its closing tag, or to the end of the markup when unterminated.
+            const close = new RegExp(`</${raw[1]}\\s*>`, 'gi');
+            close.lastIndex = index;
+            const end = close.exec(markup);
+            if (looksRemote(markup.slice(index, end ? end.index : markup.length))) return true;
+            index = end ? end.index + end[0].length : markup.length;
+        }
+    }
+    return false;
 }
 
 
@@ -243,6 +261,8 @@ async function main() {
     assert.equal(hasRemoteTarget('<div style="background:u&#114;l(https://example.com/x.png)">'), true);
     assert.equal(hasRemoteTarget('<style>@import url("//evil.example/a.css");</style>'), true);
     assert.equal(hasRemoteTarget('<script src="https://evil.example/x.js"></script>'), true);
+    assert.equal(hasRemoteTarget('<script>fetch("https://evil.example/x")'), true); // unterminated raw text stays scanned
+    assert.equal(hasRemoteTarget('<style>p{color:red}'), false);
     assert.equal(hasRemoteTarget('<img src="icon.png" srcset="a.png 1x, b.png 2x">'), false);
     assert.equal(hasRemoteTarget('<img srcset="icons//a.png 1x, icons/b.png 2x">'), true); // any // in a tag fails closed
     assert.equal(hasRemoteTarget('<a ping="icons/a.png https://evil.example/t">'), true);

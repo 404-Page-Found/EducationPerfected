@@ -88,7 +88,7 @@ async function fetchAppUpdatePlan({ method, arch = process.arch, currentVersion,
 // PowerShell launcher starts the real helper through Start-Process, and the
 // helper's readiness acknowledgement must arrive before the caller reports
 // the handoff and quits.
-function windowsInstallerHelperScript({ installer, staging, receipt, version, pid, lock }) {
+function windowsInstallerHelperScript({ installer, staging, receipt, version, pid, lock, installDir }) {
     if (!Number.isInteger(pid) || pid <= 0) throw new Error('The installer helper needs the app process id');
     return [
         '$ErrorActionPreference = \'Continue\'',
@@ -106,6 +106,10 @@ function windowsInstallerHelperScript({ installer, staging, receipt, version, pi
         '        if (Get-Process -Id ' + pid + ' -ErrorAction SilentlyContinue) { Receipt \'failed app-still-running\'; Cleanup; exit 1 }',
         '    }',
         '}',
+        ...(installDir ? [
+            // The installer refuses unattended runs without this record; the receipt says why in the app.
+            'if (-not (Test-Path -LiteralPath ' + psLiteral(path.join(installDir, 'disclaimer-accepted.txt')) + ')) { Receipt \'failed disclaimer-not-accepted: run the installer once without /SILENT to accept the disclaimer, then update again\'; Cleanup; exit 1 }',
+        ] : []),
         // The process handle can outlive the files: give the OS a moment to
         // release the install directory before the installer replaces it.
         'Start-Sleep -Seconds 2',
@@ -147,14 +151,14 @@ async function waitForInstallerReady(ready, timeoutMs = 10000) {
     fs.unlinkSync(ready);
 }
 
-async function startWindowsInstallerHelper({ installer, staging, receipt, version, pid, lock, env = process.env, spawnDetached, waitReady = waitForInstallerReady }) {
+async function startWindowsInstallerHelper({ installer, staging, receipt, version, pid, lock, installDir, env = process.env, spawnDetached, waitReady = waitForInstallerReady }) {
     const helper = staging + '.ps1';
     const ready = helper + '.ready';
     // The BOM matters: Windows PowerShell 5.1 reads a BOM-less .ps1 as ANSI,
     // which mangles non-ASCII characters in install paths.
     // The acknowledgement is written by the actual independent helper, not
     // the short-lived launcher. Keep the app alive until it arrives.
-    fs.writeFileSync(helper, '\uFEFF' + 'Set-Content -LiteralPath ' + psLiteral(ready) + " -Value 'ready' -ErrorAction Stop\r\n" + windowsInstallerHelperScript({ installer, staging, receipt, version, pid, lock }), { mode: 0o700 });
+    fs.writeFileSync(helper, '\uFEFF' + 'Set-Content -LiteralPath ' + psLiteral(ready) + " -Value 'ready' -ErrorAction Stop\r\n" + windowsInstallerHelperScript({ installer, staging, receipt, version, pid, lock, installDir }), { mode: 0o700 });
     const powershell = resolvePowerShell(env);
     // Start-Process creates the independent hidden window that a plain Node
     // child lacks. Do not use Node's detached console flag, which fails to
@@ -207,6 +211,7 @@ async function applyAppUpdate(plan, {
     stagingParent = os.tmpdir(),
     receipt,
     lock,
+    installDir,
     fetchImpl = globalThis.fetch,
     env = process.env,
     spawnDetached = (command, args) => require('./windows-helper-spawn').spawnBackgroundHelper(command, args),
@@ -233,7 +238,7 @@ async function applyAppUpdate(plan, {
         }
         await beforeHandoff();
         if (platform === 'win32') {
-            const outcome = await handoffWindowsInstaller({ staged, staging, receipt, version: plan.version, pid, lock, env, spawnDetached, waitReady, write });
+            const outcome = await handoffWindowsInstaller({ staged, staging, receipt, version: plan.version, pid, lock, installDir, env, spawnDetached, waitReady, write });
             helperOwned = true; // staging and the helper script belong to the helper now
             return outcome;
         }
@@ -260,9 +265,9 @@ async function applyAppUpdate(plan, {
 // installer once the app process exits. The caller marks staging helper-owned
 // on success; a helper that cannot start or never acknowledges throws here,
 // before the app closes, so the failure is shown instead of silent.
-async function handoffWindowsInstaller({ staged, staging, receipt, version, pid, lock, env, spawnDetached, waitReady, write }) {
+async function handoffWindowsInstaller({ staged, staging, receipt, version, pid, lock, installDir, env, spawnDetached, waitReady, write }) {
     if (!receipt) throw new Error('The Windows installer helper needs a receipt path');
-    await startWindowsInstallerHelper({ installer: staged, staging, receipt, version, pid, lock, env, spawnDetached, waitReady });
+    await startWindowsInstallerHelper({ installer: staged, staging, receipt, version, pid, lock, installDir, env, spawnDetached, waitReady });
     // The helper is acknowledged running; mark the handoff in the receipt so
     // a helper that dies before its final receipt still leaves a trace on the
     // next launch (the helper overwrites this with the real outcome). Never
