@@ -79,8 +79,8 @@
             var packages = linuxPackages(tag);
             var assets = Array.isArray(data.assets) ? data.assets : [];
             var names = {};
-            for (var i = 0; i < assets.length; i++) {
-              names[assets[i]?.name] = true;
+            for (const asset of assets) {
+              names[asset?.name] = true;
             }
             for (var id in packages) {
               if (!names[packages[id]]) return done(null);

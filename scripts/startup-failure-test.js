@@ -19,7 +19,7 @@ const { cleanupTestProcess } = require('./test-process-cleanup');
                 ]);
                 assert.equal(code, 1, entry);
                 assert.doesNotMatch(output, /sensitive-user|sensitive-pass|bad-port/);
-                const endpoint = output.match(/EP_WS_ENDPOINT=(\S+)/)?.[1];
+                const endpoint = /EP_WS_ENDPOINT=(\S+)/.exec(output)?.[1];
                 assert.ok(endpoint, 'Must fail after browser launch, not before');
                 await assert.rejects(async () => { const b = await puppeteer.connect({ browserWSEndpoint: endpoint }); await b.disconnect(); });
                 console.log('Partial startup closes browser and exits safely: ' + entry + ' / ' + scenario);

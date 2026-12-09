@@ -30,7 +30,7 @@ async function bootFixtureCli(entry, prompt, extraEnv = {}) {
             }
         };
         await wait(() => /EP_WS_ENDPOINT=(\S+)/.test(output));
-        browser = await puppeteer.connect({ browserWSEndpoint: output.match(/EP_WS_ENDPOINT=(\S+)/)[1] });
+        browser = await puppeteer.connect({ browserWSEndpoint: /EP_WS_ENDPOINT=(\S+)/.exec(output)[1] });
         await browser.waitForTarget(target => target.type() === 'page');
         const page = (await browser.pages())[0];
         await page.waitForSelector('#loginId');

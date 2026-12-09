@@ -50,7 +50,7 @@ function windowsUninstallHelperScript({ pid, mode, log, files = [], pathEntries 
                 '  $kept = @($current -split \';\' | Where-Object { $_ -and ($remove -notcontains $_.ToLower()) })',
                 '  $updated = $kept -join \';\'',
                 '  if ($updated -ne $current) {',
-                '    try { [Microsoft.Win32.Registry]::SetValue(\'HKEY_CURRENT_USER\\Environment\', \'Path\', $updated, [Microsoft.Win32.RegistryValueKind]::ExpandString); Log "PATH entry removed" } catch { Log "FAILED to update user PATH: $($_.Exception.Message)" }',
+                String.raw`    try { [Microsoft.Win32.Registry]::SetValue('HKEY_CURRENT_USER\Environment', 'Path', $updated, [Microsoft.Win32.RegistryValueKind]::ExpandString); Log "PATH entry removed" } catch { Log "FAILED to update user PATH: $($_.Exception.Message)" }`,
                 '  }',
                 '}',
             );

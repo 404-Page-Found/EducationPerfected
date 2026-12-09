@@ -106,7 +106,7 @@ const SHELL = () => {
         const before = seen();
         await page.bringToFront(); await page.keyboard.down('Alt'); await page.keyboard.press('KeyI'); await page.keyboard.up('Alt');
         await wait(() => seen() > before);
-        const hot = JSON.parse(session.output.split('\n').filter(l => l.startsWith('EP_ASSESSMENT_INSPECT ')).pop().slice('EP_ASSESSMENT_INSPECT '.length));
+        const hot = JSON.parse(session.output.split('\n').findLast(l => l.startsWith('EP_ASSESSMENT_INSPECT ')).slice('EP_ASSESSMENT_INSPECT '.length));
         assert.equal(hot.guard, 'captured');
         assert.ok(hot.file?.includes('assessment-captures') && fs.existsSync(hot.file), 'hotkey capture file written');
         assert.equal(session.output.includes('Starting answerLoop.'), false, 'hotkey never starts the loop on an Assessment');

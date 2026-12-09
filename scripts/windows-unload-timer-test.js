@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.resolve(__dirname,'windows-native-unload-test.
  const timers=new Map(),output=[];let nextId=0,removed=false;
  class SyntheticWorker extends EventEmitter {
   constructor(){super();queueMicrotask(()=>this.emit('message','loaded'));}
-  unref(){} terminate(){return Promise.resolve();} postMessage(){throw new Error('Must not reach native close protocol');}
+  unref(){/* deliberate no-op: native timer stand-in */} terminate(){return Promise.resolve();} postMessage(){throw new Error('Must not reach native close protocol');}
  }
  const fakeProcess={platform:'win32',arch:'x64'};
  const load=id=>{

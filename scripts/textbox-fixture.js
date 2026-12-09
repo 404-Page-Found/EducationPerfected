@@ -26,8 +26,7 @@ function installInputBoxFixture(config) {
                 open = template.indexOf('{', open + 1);
             }
             if (validOpen === -1) { parts.push(template.slice(pos)); break; }
-            parts.push(template.slice(pos, validOpen));
-            parts.push(template.slice(validOpen, validClose + 1));
+            parts.push(template.slice(pos, validOpen), template.slice(validOpen, validClose + 1));
             pos = validClose + 1;
         }
         return parts;
@@ -58,7 +57,7 @@ function installInputBoxFixture(config) {
             InitialText: '',
             Options: [item.raw || item.answer],
             ...config.definition,
-            ...(item.definition || {}),
+            ...item.definition,
         };
         q.questionDef.Components.unshift(def); // Metadata order deliberately differs from DOM.
         const input = document.createElement('input');
@@ -71,7 +70,7 @@ function installInputBoxFixture(config) {
             visual.appendChild(input);
         }
         group.append(visual);
-        const metadataInstance = JSON.parse(JSON.stringify(def));
+        const metadataInstance = structuredClone(def);
         const state = { metadataInstance, answerOptions: [item.answer], optionsInjector: def.Options.map(injectorFrom), variableOptions: [{ Code: 'synthetic-case', Value: 'true' }], injectedInitialText: '', userAnswer: '', isUserAnswerSet: false };
         const component = { id: item.id, componentState: state, visualElement: visual, textBox: input, renderingParameters: { mode: 1 }, marked: 1 };
         base[item.id] = [component];

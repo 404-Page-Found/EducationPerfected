@@ -17,7 +17,7 @@ async function testGapsValidation(submit, repeated = false) {
     await new Promise(r=>setTimeout(r,20));}};
     try {
         await wait(()=>/EP_WS_ENDPOINT=(\S+)/.test(output));
-        browser=await puppeteer.connect({browserWSEndpoint:output.match(/EP_WS_ENDPOINT=(\S+)/)[1]});
+        browser=await puppeteer.connect({browserWSEndpoint:/EP_WS_ENDPOINT=(\S+)/.exec(output)[1]});
         await browser.waitForTarget(target=>target.type()==='page');
         const page=(await browser.pages())[0];await page.waitForSelector('#loginId');
         await wait(()=>output.includes('EP_TEST_LOGIN_READY'));
@@ -46,7 +46,7 @@ async function testGapsValidation(submit, repeated = false) {
         assert.equal(instruction, 'Validation session: use the approved terminal one-shot command.');
         assert.deepEqual(await page.evaluate(()=>[gapsFixture.inputs.length,gapsFixture.submits]),[0,0]);
         child.stdin.write('start\nmode auto\n');
-        await wait(()=>(output.match(new RegExp(`Use ${submit ? 'submit' : 'fill'} once`,'g'))||[]).length>=2);
+        await wait(()=>[...output.matchAll(new RegExp(`Use ${submit ? 'submit' : 'fill'} once`,'g'))].length>=2);
         assert.deepEqual(await page.evaluate(()=>[gapsFixture.inputs.length,gapsFixture.submits]),[0,0]);
         child.stdin.write(`${submit ? 'submit' : 'fill'} once\n`);
         await wait(()=>output.includes(submit ? 'EP_SUBMIT_ONCE {"status":"submitted-once"}' : 'EP_FILL_ONCE {"status":"filled-only"}'));

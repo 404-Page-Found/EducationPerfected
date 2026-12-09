@@ -95,7 +95,7 @@ if(require.main===module)(async()=>{
  requireDiagnosticHost();
  if(process.argv.length!==7)throw new Error('Diagnostic arguments');
  const [mode,nonce,length,sha256,browserVersion]=process.argv.slice(2);
- if(!['source','sea'].includes(mode)||!/^[a-f0-9]{64}$/.test(nonce)||!/^[1-9][0-9]{0,9}$/.test(length)||!/^[a-f0-9]{64}$/.test(sha256)||!/^\d+\.\d+\.\d+\.\d+$/.test(browserVersion))throw new Error('Diagnostic arguments');
+ if(!['source','sea'].includes(mode)||!/^[a-f0-9]{64}$/.test(nonce)||!/^[1-9]\d{0,9}$/.test(length)||!/^[a-f0-9]{64}$/.test(sha256)||!/^\d+\.\d+\.\d+\.\d+$/.test(browserVersion))throw new Error('Diagnostic arguments');
  const expected=require('../lib/test-browser-identity').browserIdentity({length:Number(length),sha256,browserVersion});
  driverStage(mode,nonce,'cli-entry');
  const result=await runLeg(mode,nonce,expected);

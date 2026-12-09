@@ -535,7 +535,7 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
         // an mfeAppShell-Scaffold with none of that class). The MFE mount points under
         // <main> only appear once the app shell is actually running for a session, and
         // the login page has neither, so its appearance means login succeeded.
-        home_css: 'main #single-spa-application\\:mfeGlobalNavigation\\:Tertiary',
+        home_css: String.raw`main #single-spa-application\:mfeGlobalNavigation\:Tertiary`,
 
         // task-starter page elements
         baseList_css: 'div.baseLanguage',
