@@ -4,7 +4,7 @@ import ctypes as c, importlib.util, pathlib, os, subprocess, time
 spec=importlib.util.spec_from_file_location('abi',pathlib.Path(__file__).with_name('windows-conpty.py'))
 abi=importlib.util.module_from_spec(spec);spec.loader.exec_module(abi)
 HANDLE=abi.HANDLE;DWORD=abi.DWORD;SIZE_T=abi.SIZE_T;PTR=abi.PTR
-class SECURITY_ATTRIBUTES(c.Structure):
+class SecurityAttributes(c.Structure):
     _fields_=[('length',DWORD),('descriptor',PTR),('inherit',abi.BOOL)]
 STAGES=frozenset(('host','pipe','inherit','attributes','job','create','assign','resume','read','output-limit','timeout','exit','job-zero','eof','close'))
 class Uncertain(RuntimeError):pass
@@ -22,7 +22,7 @@ def run(executable,args,env,cwd,api=None,clock=time.monotonic,sleep=time.sleep):
     """
     if os.name!='nt' and api is None:raise Uncertain('host')
     abi.audit_abi()
-    k=api or kernel32();handles=[];pi=abi.PROCESS_INFORMATION();job=HANDLE();assigned=False;attrs=None;ready=False
+    k=api or kernel32();handles=[];pi=abi.ProcessInformation();job=HANDLE();assigned=False;attrs=None;ready=False
     output=bytearray();eof=False;primary=None;certain=False;exitcode=DWORD()
     def check(ok,stage):
         if not ok:raise Uncertain(stage)
@@ -41,7 +41,7 @@ def run(executable,args,env,cwd,api=None,clock=time.monotonic,sleep=time.sleep):
             check(len(output)<=65536,'output-limit')
     try:
         inread=HANDLE();inwrite=HANDLE();outread=HANDLE();outwrite=HANDLE()
-        security=SECURITY_ATTRIBUTES(c.sizeof(SECURITY_ATTRIBUTES),None,True)
+        security=SecurityAttributes(c.sizeof(SecurityAttributes),None,True)
         for a,b in ((inread,inwrite),(outread,outwrite)):
             check(k.CreatePipe(c.byref(a),c.byref(b),c.byref(security),0),'pipe');handles.extend((a,b))
         for h in (inwrite,outread):check(k.SetHandleInformation(h,1,0),'inherit')
@@ -54,7 +54,7 @@ def run(executable,args,env,cwd,api=None,clock=time.monotonic,sleep=time.sleep):
         inherited=(HANDLE*2)(inread.value,outwrite.value)
         check(k.UpdateProcThreadAttribute(attrs,0,0x20002,inherited,c.sizeof(inherited),None,None),'attributes')
         job=HANDLE(k.CreateJobObjectW(None,None));check(job.value,'job')
-        limits=abi.EXTENDED_LIMIT();limits.basic.flags=abi.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        limits=abi.ExtendedLimit();limits.basic.flags=abi.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         check(k.SetInformationJobObject(job,9,c.byref(limits),c.sizeof(limits)),'job')
         si=abi.STARTUPINFOEX();si.StartupInfo.cb=c.sizeof(si);si.attributes=c.cast(attrs,PTR)
         si.StartupInfo.flags=abi.STARTF_USESTDHANDLES;si.StartupInfo.stdin=inread;si.StartupInfo.stdout=outwrite;si.StartupInfo.stderr=outwrite

@@ -26,7 +26,7 @@ def wire_shape(data,mode,nonce):
     if not out['markerAtLineStart']:out['reason']='prefix-not-at-line-start';return out
     if not out['markerLineASCII']:out['reason']='non-ascii-marker-line';return out
     try:values=[json.loads(x.decode('ascii').removeprefix(PREFIX.decode('ascii'))) for x in lines]
-    except (ValueError,TypeError,UnicodeError):out['allMarkerJSONObjects']=False;out['reason']='json-invalid';return out
+    except (ValueError,TypeError):out['allMarkerJSONObjects']=False;out['reason']='json-invalid';return out
     out['allMarkerJSONObjects']=all(type(x) is dict for x in values)
     if not out['allMarkerJSONObjects']:out['reason']='json-not-object';return out
     out['exactSchema']=all(set(x)=={'nonce','mode','stage'} for x in values)
@@ -58,7 +58,10 @@ def entry():
         env={k:v for k,v in os.environ.items() if k.upper() in ('SYSTEMROOT','WINDIR','SYSTEMDRIVE','GITHUB_ACTIONS','RUNNER_OS','RUNNER_ENVIRONMENT')}
         stage='probe-transport'
         helper.conpty.run_console(str(node.resolve(strict=True)),[str(child)],env,str(child.parent),expected=b'EP_STAGE_PROBE_DONE',on_closed=confirm,on_drain=drain)
-        outcome=('wire-observed' if observed['strictPrefixStage']=='archive-check-entered' else 'wire-parser-unknown') if closed else 'uncertainty'
+        if closed:
+            outcome='wire-observed' if observed['strictPrefixStage']=='archive-check-entered' else 'wire-parser-unknown'
+        else:
+            outcome='uncertainty'
         stage='complete'
     except BaseException as error:
         stage=helper.conpty.fixed_stage(error) if stage=='probe-transport' else stage

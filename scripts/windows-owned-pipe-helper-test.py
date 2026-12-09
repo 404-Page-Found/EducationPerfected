@@ -18,7 +18,8 @@ class Tests(unittest.TestCase):
     if scenario=='sha':args[5]='private'
     if scenario=='version':args[6]='private'
     def transport(exe,child_args,child_env,cwd):
-     assert child_args[0].endswith('windows-startup-leg.js') and child_args[1:]==args[2:]
+     assert child_args[0].endswith('windows-startup-leg.js')
+     assert child_args[1:]==args[2:]
      assert not {'EP_PASSWORD','NODE_OPTIONS','ARBITRARY_SECRET'}&set(child_env)
      if scenario=='transport':raise RuntimeError('private-host-path')
      result=wire

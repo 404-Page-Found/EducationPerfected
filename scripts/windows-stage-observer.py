@@ -8,7 +8,7 @@ def observed_driver_stage(data,mode,nonce):
     if not lines:return 'unknown'
     try:
         values=[json.loads(line.decode('ascii').removeprefix('EP_DIAGNOSTIC_DRIVER_STAGE=')) for line in lines]
-        if any(set(value)!=set(('nonce','mode','stage')) or value['nonce']!=nonce or value['mode']!=mode for value in values):return 'unknown'
+        if any(set(value)!={'nonce','mode','stage'} or value['nonce']!=nonce or value['mode']!=mode for value in values):return 'unknown'
         stages=[value['stage'] for value in values]
         return stages[-1] if stages==expected[:len(stages)] else 'unknown'
-    except (ValueError,TypeError,KeyError,UnicodeError):return 'unknown'
+    except (ValueError,TypeError,KeyError):return 'unknown'

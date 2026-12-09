@@ -10,14 +10,14 @@ class COORD(c.Structure):_fields_=[('X',c.c_int16),('Y',c.c_int16)]
 class STARTUPINFO(c.Structure):
     _fields_=[('cb',DWORD),('reserved',PTR),('desktop',PTR),('title',PTR),('x',DWORD),('y',DWORD),('xsize',DWORD),('ysize',DWORD),('xchars',DWORD),('ychars',DWORD),('fill',DWORD),('flags',DWORD),('show',WORD),('reserved2size',WORD),('reserved2',PTR),('stdin',HANDLE),('stdout',HANDLE),('stderr',HANDLE)]
 class STARTUPINFOEX(c.Structure):_fields_=[('StartupInfo',STARTUPINFO),('attributes',PTR)]
-class PROCESS_INFORMATION(c.Structure):_fields_=[('process',HANDLE),('thread',HANDLE),('pid',DWORD),('tid',DWORD)]
+class ProcessInformation(c.Structure):_fields_=[('process',HANDLE),('thread',HANDLE),('pid',DWORD),('tid',DWORD)]
 class ACCOUNTING(c.Structure):
     _fields_=[('user',c.c_int64),('kernel',c.c_int64),('perioduser',c.c_int64),('periodkernel',c.c_int64),('faults',DWORD),('total',DWORD),('active',DWORD),('terminated',DWORD)]
-class BASIC_LIMIT(c.Structure):
+class BasicLimit(c.Structure):
     _fields_=[('process_time',c.c_int64),('job_time',c.c_int64),('flags',DWORD),('minworking',SIZE_T),('maxworking',SIZE_T),('active_limit',DWORD),('affinity',SIZE_T),('priority',DWORD),('scheduling',DWORD)]
-class IO_COUNTERS(c.Structure):_fields_=[(name,c.c_uint64) for name in ('readops','writeops','otherops','readbytes','writebytes','otherbytes')]
-class EXTENDED_LIMIT(c.Structure):
-    _fields_=[('basic',BASIC_LIMIT),('io',IO_COUNTERS),('process_memory',SIZE_T),('job_memory',SIZE_T),('peak_process',SIZE_T),('peak_job',SIZE_T)]
+class IoCounters(c.Structure):_fields_=[(name,c.c_uint64) for name in ('readops','writeops','otherops','readbytes','writebytes','otherbytes')]
+class ExtendedLimit(c.Structure):
+    _fields_=[('basic',BasicLimit),('io',IoCounters),('process_memory',SIZE_T),('job_memory',SIZE_T),('peak_process',SIZE_T),('peak_job',SIZE_T)]
 
 CREATE_SUSPENDED=0x4
 CREATE_UNICODE_ENVIRONMENT=0x400
@@ -36,13 +36,22 @@ def fixed_stage(error):
 
 def audit_abi():
     if c.sizeof(PTR)!=8:raise RuntimeError('Requires x64 pointer ABI')
-    expected=[(COORD,4),(STARTUPINFO,104),(STARTUPINFOEX,112),(PROCESS_INFORMATION,24),(ACCOUNTING,48),(BASIC_LIMIT,64),(IO_COUNTERS,48),(EXTENDED_LIMIT,144)]
-    if any(c.sizeof(kind)!=size for kind,size in expected) or ACCOUNTING.active.offset!=40 or BASIC_LIMIT.flags.offset!=16:
+    expected=[(COORD,4),(STARTUPINFO,104),(STARTUPINFOEX,112),(ProcessInformation,24),(ACCOUNTING,48),(BasicLimit,64),(IoCounters,48),(ExtendedLimit,144)]
+    if any(c.sizeof(kind)!=size for kind,size in expected) or ACCOUNTING.active.offset!=40 or BasicLimit.flags.offset!=16:
         raise RuntimeError('Windows SDK ABI mismatch')
 
 def failure_category(error):
     stage=fixed_stage(error)
-    kind='ownership' if isinstance(error,ExitUnconfirmed) else 'argument' if isinstance(error,(TypeError,c.ArgumentError)) else 'api-unavailable' if isinstance(error,AttributeError) else 'os-error' if isinstance(error,OSError) else 'fixed-check' if stage!='console-command-failed' else 'other'
+    if isinstance(error,ExitUnconfirmed):
+        kind='ownership'
+    elif isinstance(error,(TypeError,c.ArgumentError)):
+        kind='argument'
+    elif isinstance(error,AttributeError):
+        kind='api-unavailable'
+    elif isinstance(error,OSError):
+        kind='os-error'
+    else:
+        kind='fixed-check' if stage!='console-command-failed' else 'other'
     code=getattr(error,'winerror',None)
     code=str(code) if code in (2,5,6,50,87,109,122,232) else 'other'
     return 'stage='+stage+'; category='+kind+'; win32='+code
@@ -63,7 +72,7 @@ def kernel32():
         'QueryInformationJobObject':(BOOL,[HANDLE,c.c_int32,PTR,DWORD,PTR]),
         'AssignProcessToJobObject':(BOOL,[HANDLE,HANDLE]),
         'TerminateJobObject':(BOOL,[HANDLE,c.c_uint32]),
-        'CreateProcessW':(BOOL,[c.c_wchar_p,LPWSTR,PTR,PTR,BOOL,DWORD,PTR,c.c_wchar_p,c.POINTER(STARTUPINFO),c.POINTER(PROCESS_INFORMATION)]),
+        'CreateProcessW':(BOOL,[c.c_wchar_p,LPWSTR,PTR,PTR,BOOL,DWORD,PTR,c.c_wchar_p,c.POINTER(STARTUPINFO),c.POINTER(ProcessInformation)]),
         'ResumeThread':(DWORD,[HANDLE]),
         'TerminateProcess':(BOOL,[HANDLE,c.c_uint32]),
         'WaitForSingleObject':(DWORD,[HANDLE,DWORD]),
@@ -96,7 +105,7 @@ def run_console(executable,args,env,cwd,prompts=(),expected=b'',api=None,clock=t
         return any(answer.rstrip(b'\r\n') not in (b'',b'\x03') and answer.rstrip(b'\r\n') not in data
                    for marker,answer in prompts if not (public_browser_download and marker==PUBLIC_DOWNLOAD_PROMPT))
     api=api or kernel32()
-    handles=[];pc=HANDLE();pi=PROCESS_INFORMATION();attributes=None;attribute_ready=False
+    handles=[];pc=HANDLE();pi=ProcessInformation();attributes=None;attribute_ready=False
     job=None;assigned=False;reader=None;writer=None
     output=bytearray();condition=threading.Condition();eof=threading.Event();writer_done=threading.Event();errors=[];sent=[]
     primary=None;cleanup=None;code=DWORD();creation_sides=[]
@@ -153,7 +162,7 @@ def run_console(executable,args,env,cwd,prompts=(),expected=b'',api=None,clock=t
         checked(api.InitializeProcThreadAttributeList(attributes,1,0,c.byref(size)),'attribute-init');attribute_ready=True
         checked(api.UpdateProcThreadAttribute(attributes,0,PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,pc,c.sizeof(HANDLE),None,None),'attribute-console')
         job=HANDLE(api.CreateJobObjectW(None,None));checked(job.value,'job-create')
-        limits=EXTENDED_LIMIT();limits.basic.flags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        limits=ExtendedLimit();limits.basic.flags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         checked(api.SetInformationJobObject(job,9,c.byref(limits),c.sizeof(limits)),'job-limit')
         si=STARTUPINFOEX();si.StartupInfo.cb=c.sizeof(si);si.attributes=c.cast(attributes,PTR)
         # Redirected runner std handles otherwise get duplicated despite FALSE inheritance.
