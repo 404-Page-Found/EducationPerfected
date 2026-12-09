@@ -14,3 +14,5 @@ build/
 release/evidence.json
 # Local Assessment capture files: they contain page text and DOM, keep them out of commits.
 assessment-captures/
+__pycache__/
+*.pyc
