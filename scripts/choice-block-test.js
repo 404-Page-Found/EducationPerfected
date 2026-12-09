@@ -84,15 +84,21 @@ async function setup(page, origin) {
                 for(const text of (mutation==='blank'?['First exact line','','Second exact line']:['First exact line','Second exact line'])){const paragraph=document.createElement('p'),span=document.createElement('span');span.textContent=text;paragraph.append(span);block.append(paragraph);}
                 output.append(block);p.fields.renderGroup.replaceChildren(output);
                 const paragraphs=block.querySelectorAll('p');
-                if(mutation==='reorder')block.prepend(paragraphs[1]);
-                if(mutation==='extra')block.append(document.createElement('p'));
+                const mutationActions = {
+                    'reorder': () => { block.prepend(paragraphs[1]); },
+                    'extra': () => { block.append(document.createElement('p')); },
+                };
+                mutationActions[mutation]?.();
                 if(mutation==='merged'||mutation==='merged-space'){paragraphs[0].textContent+=(mutation==='merged-space'?' ':'')+'Second exact line';paragraphs[1].remove();}
-                if(mutation==='foreign-inline'){paragraphs[0].innerHTML='<b>First exact line</b>';block.insertBefore(document.createTextNode(' '),paragraphs[1]);}
-                if(mutation==='nested')paragraphs[0].append(document.createElement('div'));
-                if(mutation==='foreign')output.append(document.createTextNode('foreign'));
-                if(mutation==='line-drift')paragraphs[1].textContent='foreign';
-                if(mutation==='editable')paragraphs[0].contentEditable='true';
-                if(mutation==='flat')block.textContent='First exact line Second exact line';
+                const mutationActions2 = {
+                    'foreign-inline': () => { paragraphs[0].innerHTML='<b>First exact line</b>';block.insertBefore(document.createTextNode(' '),paragraphs[1]); },
+                    'nested': () => { paragraphs[0].append(document.createElement('div')); },
+                    'foreign': () => { output.append(document.createTextNode('foreign')); },
+                    'line-drift': () => { paragraphs[1].textContent='foreign'; },
+                    'editable': () => { paragraphs[0].contentEditable='true'; },
+                    'flat': () => { block.textContent='First exact line Second exact line'; },
+                };
+                mutationActions2[mutation]?.();
             },mutation);
             const d=await detectQuestion(page);
             if(mutation==='source'||mutation==='blank'){
@@ -250,31 +256,34 @@ async function setup(page, origin) {
             await setup(page, origin);
             await page.evaluate(mutation => {
                 const f = mathFixture, state = f.component.componentState;
-                if (mutation === 'single-line-block') f.comp.Options.forEach((option, i) => { option.TextTemplate = '[block]Synthetic plain answer ' + i; });
-                if (mutation === 'leading-block') f.comp.Options[0].TextTemplate = ' [block\ntext\n]';
-                if (mutation === 'embedded-block') f.comp.Options[0].TextTemplate = 'prefix[block\ntext\n]';
-                if (mutation === 'no-parser') delete f.q.cachedRenderers[1].parser;
-                if (mutation === 'foreign-index') f.q.cachedRenderers[1].parser.identifiedComponents = { baseComponents: {} };
-                if (mutation === 'image') f.previews[1].element.append(document.createElement('img'));
-                if (mutation === 'math') { const formula = document.createElement('span'); formula.className = 'katex'; f.previews[1].element.append(formula); }
-                if (mutation === 'extra-editable') f.previews[1].element.append(document.createElement('input'));
-                if (mutation === 'render-text') f.previews[1].fields.renderGroup.textContent = 'foreign text';
-                if (mutation === 'unknown-attribute') f.comp.Options[0].TextTemplate = '[block unknown="x\ntext\n]';
-                if (mutation === 'unknown-grammar') f.comp.Options[0].TextTemplate = '[unknown\ntext\n]';
-                if (mutation === 'mixed-plain') f.comp.Options[0].TextTemplate = 'plain';
-                if (mutation === 'nested-directive') f.comp.Options[0].TextTemplate = '[block\n[image url="x"]\n]';
-                if (mutation === 'blank') f.comp.Options[0].TextTemplate = '[block\n \n]';
-                if (mutation === 'wrong-group') f.component.visualElement = document.body;
-                if (mutation === 'wrong-state') state.componentID = 'foreign';
-                if (mutation === 'wrong-preview') f.previews[1].correct = false;
-                if (mutation === 'wrong-renderer') f.previews[1].renderer.templateString = 'foreign';
-                if (mutation === 'duplicate-template') f.comp.Options[0].TextTemplate = f.comp.Options[1].TextTemplate;
-                if (mutation === 'missing-original') delete state.originalMultiChoiceOptions;
-                if (mutation === 'foreign-original') state.originalMultiChoiceOptions[0] = { ...state.originalMultiChoiceOptions[0] };
-                if (mutation === 'missing-displayed') delete state.displayedOptions;
-                if (mutation === 'foreign-displayed') state.displayedOptions[0] = { ...state.displayedOptions[0] };
-                if (mutation === 'correct-not-displayed') { f.previews[1].element.remove(); state.displayedOptions.splice(1, 1); f.previews.splice(1, 1); }
-                if (mutation === 'missing-preview') f.previews.pop();
+                const mutationActions3 = {
+                    'single-line-block': () => { f.comp.Options.forEach((option, i) => { option.TextTemplate = '[block]Synthetic plain answer ' + i; }); },
+                    'leading-block': () => { f.comp.Options[0].TextTemplate = ' [block\ntext\n]'; },
+                    'embedded-block': () => { f.comp.Options[0].TextTemplate = 'prefix[block\ntext\n]'; },
+                    'no-parser': () => { delete f.q.cachedRenderers[1].parser; },
+                    'foreign-index': () => { f.q.cachedRenderers[1].parser.identifiedComponents = { baseComponents: {} }; },
+                    'image': () => { f.previews[1].element.append(document.createElement('img')); },
+                    'math': () => { const formula = document.createElement('span'); formula.className = 'katex'; f.previews[1].element.append(formula); },
+                    'extra-editable': () => { f.previews[1].element.append(document.createElement('input')); },
+                    'render-text': () => { f.previews[1].fields.renderGroup.textContent = 'foreign text'; },
+                    'unknown-attribute': () => { f.comp.Options[0].TextTemplate = '[block unknown="x\ntext\n]'; },
+                    'unknown-grammar': () => { f.comp.Options[0].TextTemplate = '[unknown\ntext\n]'; },
+                    'mixed-plain': () => { f.comp.Options[0].TextTemplate = 'plain'; },
+                    'nested-directive': () => { f.comp.Options[0].TextTemplate = '[block\n[image url="x"]\n]'; },
+                    'blank': () => { f.comp.Options[0].TextTemplate = '[block\n \n]'; },
+                    'wrong-group': () => { f.component.visualElement = document.body; },
+                    'wrong-state': () => { state.componentID = 'foreign'; },
+                    'wrong-preview': () => { f.previews[1].correct = false; },
+                    'wrong-renderer': () => { f.previews[1].renderer.templateString = 'foreign'; },
+                    'duplicate-template': () => { f.comp.Options[0].TextTemplate = f.comp.Options[1].TextTemplate; },
+                    'missing-original': () => { delete state.originalMultiChoiceOptions; },
+                    'foreign-original': () => { state.originalMultiChoiceOptions[0] = { ...state.originalMultiChoiceOptions[0] }; },
+                    'missing-displayed': () => { delete state.displayedOptions; },
+                    'foreign-displayed': () => { state.displayedOptions[0] = { ...state.displayedOptions[0] }; },
+                    'correct-not-displayed': () => { f.previews[1].element.remove(); state.displayedOptions.splice(1, 1); f.previews.splice(1, 1); },
+                    'missing-preview': () => { f.previews.pop(); },
+                };
+                mutationActions3[mutation]?.();
             }, mutation);
             assert.deepEqual(await detectQuestion(page).then(detected => [detected.kind, detected.diagnostic?.boundary, detected.diagnostic?.check]), ['unsupported', boundaries[mutation], checks[mutation]], mutation);
             assert.equal(await page.evaluate(() => mathFixture.clicks.length), 0);
@@ -283,12 +292,15 @@ async function setup(page, origin) {
             await setup(page, origin); const descriptor = await detectQuestion(page);
             await page.evaluate(mutation => {
                 const f = mathFixture;
-                if (mutation === 'round') f.q.questionIndex++;
-                if (mutation === 'template') f.comp.Options[1].TextTemplate += 'changed';
-                if (mutation === 'resolved-marking') f.metadata.Options[1].Correct = 'false';
-                if (mutation === 'auto-marking') angular.element(f.group).scope().self.sectionData.activityGroup.isAutoMarked = false;
-                if (mutation === 'detached') f.previews[1].element.remove();
-                if (mutation === 'graph') f.component.componentState.originalMultiChoiceOptions[0] = { ...f.metadata.Options[0] };
+                const mutationActions4 = {
+                    'round': () => { f.q.questionIndex++; },
+                    'template': () => { f.comp.Options[1].TextTemplate += 'changed'; },
+                    'resolved-marking': () => { f.metadata.Options[1].Correct = 'false'; },
+                    'auto-marking': () => { angular.element(f.group).scope().self.sectionData.activityGroup.isAutoMarked = false; },
+                    'detached': () => { f.previews[1].element.remove(); },
+                    'graph': () => { f.component.componentState.originalMultiChoiceOptions[0] = { ...f.metadata.Options[0] }; },
+                };
+                mutationActions4[mutation]?.();
             }, mutation);
             assert.equal((await playChoiceRound(page, descriptor, { enter: false, timeout: 20, shouldStop: (() => { const end = Date.now() + 1000; return () => Date.now() >= end; })() })).status, 'stopped', mutation);
             assert.equal(await page.evaluate(() => mathFixture.clicks.length), 0);

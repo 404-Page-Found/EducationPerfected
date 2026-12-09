@@ -99,16 +99,22 @@ const { setup } = require('./choice-renderer-fixture');
             await mixed();
             await page.evaluate(mutation => {
                 const f = window.mathFixture, p = f.previews.find(p => p.option === f.metadata.Options[0]);
-                if (mutation === 'plain-mismatch') p.fields.renderGroup.textContent = 'Different';
-                if (mutation === 'plain-loading') p.fields.renderGroup.textContent = '';
-                if (mutation === 'plain-math') p.fields.renderGroup.innerHTML = '<span class="inline-formula">None of these</span>';
-                if (mutation === 'plain-image') p.fields.renderGroup.append(document.createElement('img'));
-                if (mutation === 'plain-control') p.fields.renderGroup.append(document.createElement('input'));
-                if (mutation === 'foreign-plain-option') p.option = { ...p.option };
+                const mutationActions = {
+                    'plain-mismatch': () => { p.fields.renderGroup.textContent = 'Different'; },
+                    'plain-loading': () => { p.fields.renderGroup.textContent = ''; },
+                    'plain-math': () => { p.fields.renderGroup.innerHTML = '<span class="inline-formula">None of these</span>'; },
+                    'plain-image': () => { p.fields.renderGroup.append(document.createElement('img')); },
+                    'plain-control': () => { p.fields.renderGroup.append(document.createElement('input')); },
+                    'foreign-plain-option': () => { p.option = { ...p.option }; },
+                };
+                mutationActions[mutation]?.();
                 for (const [kind, text] of [['plain-directive', '[image id="unknown"]'], ['plain-format', '**None of these**'], ['plain-blank', ' ']]) {
                     if (mutation === kind) { f.comp.Options[0].TextTemplate = text; f.metadata.Options[0].TextTemplate = text; p.renderer.templateString = text; p.fields.renderGroup.textContent = text; }
                 }
-                if (mutation === 'duplicate-plain') f.metadata.Options[1].TextTemplate = f.metadata.Options[0].TextTemplate;
+                const mutationActions2 = {
+                    'duplicate-plain': () => { f.metadata.Options[1].TextTemplate = f.metadata.Options[0].TextTemplate; },
+                };
+                mutationActions2[mutation]?.();
             }, mutation);
             assert.equal((await detectQuestion(page)).kind, 'unsupported', mutation);
             assert.equal(await page.evaluate(() => window.mathFixture.clicks.length), 0, mutation);
@@ -117,12 +123,15 @@ const { setup } = require('./choice-renderer-fixture');
             await mixed();
             await page.evaluate(mutation => {
                 const f = window.mathFixture, p = f.previews.find(p => p.option === f.metadata.Options[1]), check = p.fields.check;
-                if (mutation === 'formula-checkbox') check.type = 'checkbox';
-                if (mutation === 'formula-text-input') check.type = 'text';
-                if (mutation === 'formula-disabled') check.disabled = true;
-                if (mutation === 'formula-name') check.name = 'foreign';
-                if (mutation === 'formula-parent') p.element.append(check);
-                if (mutation === 'formula-foreign-check') p.fields.check = f.previews.find(p => p.option === f.metadata.Options[0]).fields.check;
+                const mutationActions3 = {
+                    'formula-checkbox': () => { check.type = 'checkbox'; },
+                    'formula-text-input': () => { check.type = 'text'; },
+                    'formula-disabled': () => { check.disabled = true; },
+                    'formula-name': () => { check.name = 'foreign'; },
+                    'formula-parent': () => { p.element.append(check); },
+                    'formula-foreign-check': () => { p.fields.check = f.previews.find(p => p.option === f.metadata.Options[0]).fields.check; },
+                };
+                mutationActions3[mutation]?.();
             }, mutation);
             const d = await detectQuestion(page);
             assert.equal(d.kind, 'unsupported', mutation);
@@ -149,9 +158,12 @@ const { setup } = require('./choice-renderer-fixture');
             await mixed(); const d = await detectQuestion(page);
             await page.evaluate(mutation => {
                 const f = window.mathFixture, p = f.previews.find(p => p.option === f.metadata.Options[0]);
-                if (mutation === 'plain-text') p.fields.renderGroup.textContent = 'Changed';
-                if (mutation === 'plain-identity') p.option = { ...p.option };
-                if (mutation === 'plain-marking') p.correct = false;
+                const mutationActions4 = {
+                    'plain-text': () => { p.fields.renderGroup.textContent = 'Changed'; },
+                    'plain-identity': () => { p.option = { ...p.option }; },
+                    'plain-marking': () => { p.correct = false; },
+                };
+                mutationActions4[mutation]?.();
             }, mutation);
             const result = await playChoiceRound(page, d, { enter: false, timeout: 20, shouldStop: () => false });
             assert.equal(result.status, 'stopped', mutation);
@@ -181,32 +193,38 @@ const { setup } = require('./choice-renderer-fixture');
             await setup(page, origin);
             await page.evaluate(mutation => {
                 const f = window.mathFixture;
-                if (mutation === 'missing-cache') delete f.q.cachedRenderers;
-                if (mutation === 'wrong-group') f.component.visualElement = document.body;
-                if (mutation === 'wrong-id') f.component.id = 'foreign';
-                if (mutation === 'duplicate-component') f.q.cachedRenderers[1].identifiedComponents.baseComponents[f.comp.ComponentID].push(f.component);
-                if (mutation === 'duplicate-template') f.comp.Options[0].TextTemplate = f.comp.Options[1].TextTemplate;
-                if (mutation === 'changed-correct') f.metadata.Options[1].Correct = 'false';
-                if (mutation === 'missing-preview') f.previews.pop();
-                if (mutation === 'duplicate-element') f.previews[0].element = f.previews[1].element;
-                if (mutation === 'foreign-option') f.previews[1].option = { ...f.previews[1].option };
-                if (mutation === 'wrong-renderer') f.previews[1].renderer.templateString = 'other';
-                if (mutation === 'wrong-render-group') f.previews[1].fields.renderGroup = document.body;
-                if (mutation === 'missing-math') f.previews[1].element.querySelector('.inline-formula').remove();
-                if (mutation === 'image') f.previews[1].element.append(document.createElement('img'));
-                if (mutation === 'unreadable') delete f.comp.Options[1].TextTemplate;
+                const mutationActions5 = {
+                    'missing-cache': () => { delete f.q.cachedRenderers; },
+                    'wrong-group': () => { f.component.visualElement = document.body; },
+                    'wrong-id': () => { f.component.id = 'foreign'; },
+                    'duplicate-component': () => { f.q.cachedRenderers[1].identifiedComponents.baseComponents[f.comp.ComponentID].push(f.component); },
+                    'duplicate-template': () => { f.comp.Options[0].TextTemplate = f.comp.Options[1].TextTemplate; },
+                    'changed-correct': () => { f.metadata.Options[1].Correct = 'false'; },
+                    'missing-preview': () => { f.previews.pop(); },
+                    'duplicate-element': () => { f.previews[0].element = f.previews[1].element; },
+                    'foreign-option': () => { f.previews[1].option = { ...f.previews[1].option }; },
+                    'wrong-renderer': () => { f.previews[1].renderer.templateString = 'other'; },
+                    'wrong-render-group': () => { f.previews[1].fields.renderGroup = document.body; },
+                    'missing-math': () => { f.previews[1].element.querySelector('.inline-formula').remove(); },
+                    'image': () => { f.previews[1].element.append(document.createElement('img')); },
+                    'unreadable': () => { delete f.comp.Options[1].TextTemplate; },
+                };
+                mutationActions5[mutation]?.();
                 const state = f.component.componentState;
-                if (mutation === 'missing-original') delete state.originalMultiChoiceOptions;
-                if (mutation === 'foreign-original') state.originalMultiChoiceOptions[0] = { ...f.metadata.Options[0] };
-                if (mutation === 'missing-displayed') delete state.displayedOptions;
-                if (mutation === 'foreign-displayed') state.displayedOptions[0] = { ...f.metadata.Options[0] };
-                if (mutation === 'duplicate-displayed') state.displayedOptions[0] = state.displayedOptions[1];
-                if (mutation === 'wrong-state-id') state.componentID = 'foreign';
-                if (mutation === 'wrong-preview-id') f.previews[1].componentID = 'foreign';
-                if (mutation === 'wrong-preview-correct') f.previews[1].correct = false;
-                if (mutation === 'invalid-resolved-correct') f.metadata.Options[0].Correct = 'unknown';
-                if (mutation === 'duplicate-resolved') f.metadata.Options[0].TextTemplate = f.metadata.Options[1].TextTemplate;
-                if (mutation === 'changed-variable') f.metadata.Options[1].TextTemplate += 'resolved variable';
+                const mutationActions6 = {
+                    'missing-original': () => { delete state.originalMultiChoiceOptions; },
+                    'foreign-original': () => { state.originalMultiChoiceOptions[0] = { ...f.metadata.Options[0] }; },
+                    'missing-displayed': () => { delete state.displayedOptions; },
+                    'foreign-displayed': () => { state.displayedOptions[0] = { ...f.metadata.Options[0] }; },
+                    'duplicate-displayed': () => { state.displayedOptions[0] = state.displayedOptions[1]; },
+                    'wrong-state-id': () => { state.componentID = 'foreign'; },
+                    'wrong-preview-id': () => { f.previews[1].componentID = 'foreign'; },
+                    'wrong-preview-correct': () => { f.previews[1].correct = false; },
+                    'invalid-resolved-correct': () => { f.metadata.Options[0].Correct = 'unknown'; },
+                    'duplicate-resolved': () => { f.metadata.Options[0].TextTemplate = f.metadata.Options[1].TextTemplate; },
+                    'changed-variable': () => { f.metadata.Options[1].TextTemplate += 'resolved variable'; },
+                };
+                mutationActions6[mutation]?.();
             }, mutation);
             assert.equal((await detectQuestion(page)).kind, 'unsupported', mutation);
             assert.equal(await page.evaluate(() => window.mathFixture.clicks.length), 0, mutation);
@@ -215,8 +233,11 @@ const { setup } = require('./choice-renderer-fixture');
             await setup(page, origin); const d = await detectQuestion(page);
             await page.evaluate(mutation => {
                 const f = window.mathFixture;
-                if (mutation === 'round') f.q.questionIndex++;
-                if (mutation === 'template') f.comp.Options[1].TextTemplate += 'changed';
+                const mutationActions7 = {
+                    'round': () => { f.q.questionIndex++; },
+                    'template': () => { f.comp.Options[1].TextTemplate += 'changed'; },
+                };
+                mutationActions7[mutation]?.();
                 if (mutation === 'resolved-template') {
                     f.metadata.Options[0].TextTemplate += 'changed';
                     f.previews[0].renderer.templateString = f.metadata.Options[0].TextTemplate;
@@ -225,10 +246,13 @@ const { setup } = require('./choice-renderer-fixture');
                     f.metadata.Options[1].Correct = 'false'; f.previews[1].correct = false;
                     f.metadata.Options[2].Correct = 'true'; f.previews[2].correct = true;
                 }
-                if (mutation === 'graph') f.component.componentState.originalMultiChoiceOptions[0] = { ...f.metadata.Options[0] };
-                if (mutation === 'marking') window.angular.element(f.group).scope().self.sectionData.activityGroup.isAutoMarked = false;
-                if (mutation === 'multi') f.comp.AllowMultiSelect = true;
-                if (mutation === 'detached') f.previews[1].element.remove();
+                const mutationActions8 = {
+                    'graph': () => { f.component.componentState.originalMultiChoiceOptions[0] = { ...f.metadata.Options[0] }; },
+                    'marking': () => { window.angular.element(f.group).scope().self.sectionData.activityGroup.isAutoMarked = false; },
+                    'multi': () => { f.comp.AllowMultiSelect = true; },
+                    'detached': () => { f.previews[1].element.remove(); },
+                };
+                mutationActions8[mutation]?.();
             }, mutation);
             const result = await playChoiceRound(page, d, { enter: false, timeout: 20, shouldStop: () => false });
             assert.equal(result.status, 'stopped', mutation);
