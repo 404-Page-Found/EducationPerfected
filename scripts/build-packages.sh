@@ -42,12 +42,11 @@ case "$target" in
     work=$(mktemp -d)
     # .desktop entry and icon shared by the deb and rpm payloads.
     desktop_file() {
-      local root=$1
-      mkdir -p "$root/usr/share/applications" "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/lib/educationperfected"
-      printf '[Desktop Entry]\nType=Application\nName=EducationPerfected\nComment=Education Perfect helper\nExec=/usr/lib/educationperfected/app/educationperfected-app\nIcon=educationperfected\nTerminal=false\nCategories=Education;\n' > "$root/usr/share/applications/educationperfected.desktop"
-      cp "$payload/resources/branding/icon-256.png" "$root/usr/share/icons/hicolor/256x256/apps/educationperfected.png"
-      cp -R "$payload" "$root/usr/lib/educationperfected/app"
-      chmod 755 "$root/usr/lib/educationperfected/app/educationperfected-app"
+      mkdir -p "$1/usr/share/applications" "$1/usr/share/icons/hicolor/256x256/apps" "$1/usr/lib/educationperfected"
+      printf '[Desktop Entry]\nType=Application\nName=EducationPerfected\nComment=Education Perfect helper\nExec=/usr/lib/educationperfected/app/educationperfected-app\nIcon=educationperfected\nTerminal=false\nCategories=Education;\n' > "$1/usr/share/applications/educationperfected.desktop"
+      cp "$payload/resources/branding/icon-256.png" "$1/usr/share/icons/hicolor/256x256/apps/educationperfected.png"
+      cp -R "$payload" "$1/usr/lib/educationperfected/app"
+      chmod 755 "$1/usr/lib/educationperfected/app/educationperfected-app"
     }
     # .deb
     mkdir -p "$work/deb/DEBIAN" "$work/deb/usr/bin"
