@@ -439,6 +439,16 @@ function cleanString(string) {
 }
 
 /**
+ * Generates the canonical key for a question's futility counter.
+ * Uses the cleaned question text so all rendering variants share one counter.
+ * @param {string} question
+ * @returns {string}
+ */
+function futileKey(question) {
+    return cleanString(question);
+}
+
+/**
  * Checks if an error indicates the page/frame has been destroyed or navigated away.
  * These errors are expected during normal operation (task completion, browser close)
  * and should be handled quietly rather than as crashes.
@@ -757,7 +767,7 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
                     const ready = await page.waitForFunction((username, home) => {
                         if (document.querySelector(username)) return 'form';
                         if (document.querySelector(home)) return 'session';
-                        return false;
+                        return '';
                     }, { timeout: 60000 }, DIR.username_css, DIR.home_css);
                     let outcome;
                     try { outcome = await ready.jsonValue(); }
@@ -1086,16 +1096,6 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
             // learned under one rendering is found from the other (issue #234).
             // Local alias keeps the loop code short; logic lives in lib.
             const questionVariants = questionKeyVariants;
-
-            /**
- * Generates the canonical key for a question's futility counter.
- * Uses the cleaned question text so all rendering variants share one counter.
- * @param {string} question
- * @returns {string}
- */
-            function futileKey(question) {
-                return cleanString(question);
-            }
 
             /**
  * Registers candidate answers for a question under all key variants.

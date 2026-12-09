@@ -225,7 +225,7 @@ const { expectedPopupChanges, expectedPopupKeys, installPopupEmulation, restoreP
 
         await setup(1);
         await installPopupEmulation(page);
-        descriptor = await detectQuestion(page);
+        await detectQuestion(page);
         await setup(3);
         await installPopupEmulation(page);
         descriptor = await detectQuestion(page);
