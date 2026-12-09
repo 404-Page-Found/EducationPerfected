@@ -52,14 +52,17 @@ async function colorFixture(page, origin, pattern = '@@009900@BODY@@') {
             await colorFixture(page, origin); const d = await detectQuestion(page); assert.equal(d.kind, 'choice');
             if (!mutation.startsWith('final-')) await page.evaluate(mutation => {
                 const f=mathFixture;
-                if(mutation==='cache') f.q.cachedRenderers={};
-                if(mutation==='foreign-option') f.previews[1].option={...f.previews[1].option};
-                if(mutation==='wrong-template') f.previews[1].renderer.templateString='foreign';
-                if(mutation==='render-text') f.previews[1].fields.renderGroup.textContent='foreign';
-                if(mutation==='image') f.previews[1].element.append(document.createElement('img'));
-                if(mutation==='mode') angular.element().scope().self.model.gameMode=2;
-                if(mutation==='marking') angular.element().scope().self.sectionData.activityGroup.isAutoMarked=false;
-                if(mutation==='correct-incomplete') {f.previews[1].element.remove();f.component.componentState.displayedOptions.splice(1,1);f.previews.splice(1,1);}
+                const mutationActions = {
+                    'cache': () => { f.q.cachedRenderers={}; },
+                    'foreign-option': () => { f.previews[1].option={...f.previews[1].option}; },
+                    'wrong-template': () => { f.previews[1].renderer.templateString='foreign'; },
+                    'render-text': () => { f.previews[1].fields.renderGroup.textContent='foreign'; },
+                    'image': () => { f.previews[1].element.append(document.createElement('img')); },
+                    'mode': () => { angular.element().scope().self.model.gameMode=2; },
+                    'marking': () => { angular.element().scope().self.sectionData.activityGroup.isAutoMarked=false; },
+                    'correct-incomplete': () => { f.previews[1].element.remove();f.component.componentState.displayedOptions.splice(1,1);f.previews.splice(1,1); },
+                };
+                mutationActions[mutation]?.();
             },mutation);
             let result;
             if(mutation.startsWith('final-')) {
@@ -74,31 +77,34 @@ async function colorFixture(page, origin, pattern = '@@009900@BODY@@') {
             await colorFixture(page, origin); const d=await detectQuestion(page); assert.equal(d.kind,'choice');
             await page.evaluate(mutation=>{
                 const f=mathFixture,p=f.previews[1],c=p.fields.check,r=p.fields.renderGroup;
-                if(mutation==='missing-field') delete p.fields.check;
-                if(mutation==='foreign-field') p.fields.check=f.previews[0].fields.check;
-                if(mutation==='extra-input') p.element.append(document.createElement('input'));
-                if(mutation==='text-input') c.type='text';
-                if(mutation==='checkbox') c.type='checkbox';
-                if(mutation==='name') c.name='foreign';
-                if(mutation==='id') c.id='foreign';
-                if(mutation==='tabindex') c.tabIndex=0;
-                if(mutation==='disabled') c.disabled=true;
-                if(mutation==='disabled-fieldset') {const fieldset=document.createElement('fieldset');fieldset.disabled=true;c.parentElement.before(fieldset);fieldset.append(c.parentElement);if(c.disabled || !c.matches(':disabled'))throw new Error('fixture must use inherited disablement');}
-                if(mutation==='wrong-parent') c.parentElement.id='foreign';
-                if(mutation==='render-id') r.id='foreign';
-                if(mutation==='render-parent') p.element.append(r);
-                if(mutation==='inside-render') r.append(c);
-                if(mutation==='textarea') p.element.append(document.createElement('textarea'));
-                if(mutation==='select') p.element.append(document.createElement('select'));
-                if(mutation==='editable-true') p.element.append(Object.assign(document.createElement('span'),{contentEditable:'true'}));
-                if(mutation==='editable-option') p.element.contentEditable='true';
-                if(mutation==='editable-group') f.group.contentEditable='true';
-                if(mutation==='editable-ancestor') f.group.parentElement.contentEditable='true';
-                if(mutation==='group-input') f.group.append(document.createElement('input'));
-                if(mutation==='group-textarea') f.group.append(document.createElement('textarea'));
-                if(mutation==='group-select') f.group.append(document.createElement('select'));
-                if(mutation==='group-editable') f.group.append(Object.assign(document.createElement('span'),{contentEditable:'true'}));
-                if(mutation==='editable') p.element.append(Object.assign(document.createElement('span'),{contentEditable:'false'}));
+                const mutationActions = {
+                    'missing-field': () => { delete p.fields.check; },
+                    'foreign-field': () => { p.fields.check=f.previews[0].fields.check; },
+                    'extra-input': () => { p.element.append(document.createElement('input')); },
+                    'text-input': () => { c.type='text'; },
+                    'checkbox': () => { c.type='checkbox'; },
+                    'name': () => { c.name='foreign'; },
+                    'id': () => { c.id='foreign'; },
+                    'tabindex': () => { c.tabIndex=0; },
+                    'disabled': () => { c.disabled=true; },
+                    'disabled-fieldset': () => { const fieldset=document.createElement('fieldset');fieldset.disabled=true;c.parentElement.before(fieldset);fieldset.append(c.parentElement);if(c.disabled || !c.matches(':disabled'))throw new Error('fixture must use inherited disablement'); },
+                    'wrong-parent': () => { c.parentElement.id='foreign'; },
+                    'render-id': () => { r.id='foreign'; },
+                    'render-parent': () => { p.element.append(r); },
+                    'inside-render': () => { r.append(c); },
+                    'textarea': () => { p.element.append(document.createElement('textarea')); },
+                    'select': () => { p.element.append(document.createElement('select')); },
+                    'editable-true': () => { p.element.append(Object.assign(document.createElement('span'),{contentEditable:'true'})); },
+                    'editable-option': () => { p.element.contentEditable='true'; },
+                    'editable-group': () => { f.group.contentEditable='true'; },
+                    'editable-ancestor': () => { f.group.parentElement.contentEditable='true'; },
+                    'group-input': () => { f.group.append(document.createElement('input')); },
+                    'group-textarea': () => { f.group.append(document.createElement('textarea')); },
+                    'group-select': () => { f.group.append(document.createElement('select')); },
+                    'group-editable': () => { f.group.append(Object.assign(document.createElement('span'),{contentEditable:'true'})); },
+                    'editable': () => { p.element.append(Object.assign(document.createElement('span'),{contentEditable:'false'})); },
+                };
+                mutationActions[mutation]?.();
             },mutation);
             assert.equal((await detectQuestion(page)).kind,'unsupported',mutation);
             assert.notEqual((await playChoiceRound(page,d,{enter:true,timeout:300})).status,'advanced',mutation);
