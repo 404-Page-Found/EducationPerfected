@@ -41,6 +41,7 @@ async function updateWindowsInstall({ executable, currentVersion, arch, input, o
         // It is left untouched; no CLI files are swapped by this path.
         const result = await appUpdate.applyAppUpdate(plan, {
             method: 'setup-exe', platform: 'win32', arch, receipt, lock,
+            installDir: path.dirname(executable),
             fetchImpl, spawnDetached, waitReady, write,
         });
         helperOwned = result.quitRequired;

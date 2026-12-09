@@ -165,7 +165,7 @@ function fullRelease(tag, version) {
     // The Windows helper refuses a bogus process id and newline-injection paths.
     assert.throws(() => appUpdate.windowsInstallerHelperScript({ installer: 'i', staging: 's', receipt: 'r', version: '2026.11.30', pid: 0 }), /process id/);
     const gated = appUpdate.windowsInstallerHelperScript({ installer: 'i', staging: 's', receipt: 'r', version: '2026.11.30', pid: 1, installDir: 'C:\\Programs\\EP' });
-    assert.ok(gated.includes("Test-Path -LiteralPath 'C:\\Programs\\EP\\disclaimer-accepted.txt'") && gated.includes('failed disclaimer-not-accepted'), 'a silent update without the acceptance record writes a visible receipt before the installer runs');
+    assert.ok(gated.includes("Test-Path -LiteralPath '" + path.join('C:\\Programs\\EP', 'disclaimer-accepted.txt') + "'") && gated.includes('failed disclaimer-not-accepted'), 'a silent update without the acceptance record writes a visible receipt before the installer runs');
     assert.ok(gated.indexOf('disclaimer-not-accepted') < gated.indexOf("'/SILENT'"), 'the acceptance check runs before the installer');
     assert.ok(!appUpdate.windowsInstallerHelperScript({ installer: 'i', staging: 's', receipt: 'r', version: '2026.11.30', pid: 1 }).includes('disclaimer-not-accepted'), 'no gate without an install directory');
     assert.throws(() => appUpdate.windowsInstallerHelperScript({ installer: 'i', staging: 's', receipt: 'r\nBAD', version: '2026.11.30', pid: 1 }), /newlines/);
