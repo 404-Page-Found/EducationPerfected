@@ -61,6 +61,9 @@ Type: files; Name: "{app}\educationperfected.exe.backup"
 Type: files; Name: "{app}\educationperfected.exe.update-result"
 Type: files; Name: "{app}\educationperfected.exe.update.lock"
 Type: filesandordirs; Name: "{app}\.update-*"
+; Silent installs need disclaimer-accepted.txt before Inno creates {app}, so the
+; folder can pre-exist and Inno would not remove it. Remove it explicitly.
+Type: filesandordirs; Name: "{app}"
 
 [Code]
 const
