@@ -40,40 +40,46 @@ const optionFields=m=>({unsafe:()=>optionTally({badDescription:1,descControl:1})
 const expectedDropdownGuards={manual:'not-explicit-auto-marked',mixed:'definitions-select-count',unmarked:'component-marked',missing:'raw-original-options',duplicate:'shuffled-description-duplicate',padded:'dom-option-contract',unsafe:'source-option-text-or-flags',twoCorrect:'correct-option',noneCorrect:'correct-option',invalid:'source-option-text-or-flags',default:'raw-default',selectedMismatch:'cached-blank-identity',foreign:'visual-element',disabled:'select-control-or-model',multiple:'select-control-or-model',size:'select-control-or-model',optgroup:'dom-option-contract',extraInput:'mixed-editable-inputs',extraEditable:'mixed-editable-inputs',extraMany:'mixed-editable-inputs',extraTextBoxes:'mixed-editable-inputs',extraNumberBoxes:'mixed-editable-inputs',extraInGaps:'mixed-editable-inputs',extraSelectsInGaps:'mixed-editable-inputs',rawMismatch:'raw-original-options',lazyGetter:'shuffled-array',extraSelect:'definitions-select-count',optionElement:'dom-option-contract',missingDefault:'default-none-contract',nullDefault:'default-none-contract',indexGetter:'missing-renderer-map',parserGetter:'missing-renderer-map'};
 for(const mutation of ['manual','assessment','mixed','unmarked','missing','duplicate','padded','unsafe','twoCorrect','noneCorrect','invalid','default','selectedMismatch','foreign','disabled','multiple','size','optgroup','extraInput','extraEditable','extraMany','extraTextBoxes','extraNumberBoxes','extraInGaps','extraSelectsInGaps','rawMismatch','lazyGetter','extraSelect','optionElement','missingDefault','nullDefault','indexGetter','parserGetter']){
  await setup();await page.evaluate(m=>{const f=dropdownFixture,c=f.base['dropdown-0'][0],s=c.componentState,o=s.originalDropDownOptions[0];
- if(m==='manual')f.self.sectionData.activityGroup.isAutoMarked=false;
- if(m==='assessment')f.self.model.gameMode=2;
- if(m==='mixed')f.q.questionDef.Components.push({ComponentTypeCode:'TEXT_BOX_COMPONENT'});
- if(m==='unmarked')c.marked=0;
- if(m==='missing')delete s.originalDropDownOptions;
- if(m==='duplicate')s._shuffledOptions[1].Description=s._shuffledOptions[2].Description;
- if(m==='padded')o.Description=' wrong ';
- if(m==='unsafe')o.Description='wrong\u202e';
- if(m==='twoCorrect')o.Correct='true';
- if(m==='noneCorrect')s._shuffledOptions[2].Correct='false';
- if(m==='invalid')o.Validity='false';
- if(m==='default')s.metadataInstance.DefaultSelection.Correct='true';
- if(m==='selectedMismatch')s._selectedOption=o;
- if(m==='foreign')c.visualElement=document.body;
- if(m==='disabled')c.dropDownList.disabled=true;
- if(m==='multiple')c.dropDownList.multiple=true;
- if(m==='size')c.dropDownList.size=2;
- if(m==='optgroup'){const g=document.createElement('optgroup');g.append(c.dropDownList.options[1]);c.dropDownList.append(g);}
- if(m==='extraInput')f.group.append(document.createElement('input'));
- if(m==='extraEditable'){const el=document.createElement('div');el.contentEditable='true';el.textContent='edit';f.group.append(el);}
- if(m==='extraMany'){for(let i=0;i<9;i++)f.group.append(document.createElement('input'));}
- if(m==='extraTextBoxes'){for(let i=0;i<6;i++){const el=document.createElement('input');el.className='text-box-component';f.group.append(el);f.q.questionDef.Components.push({ComponentTypeCode:'TEXT_BOX_COMPONENT',ComponentID:'text-box-'+i,Marked:1});}}
- if(m==='extraNumberBoxes'){for(let i=0;i<2;i++){const el=document.createElement('input');el.className='number-box-component';f.group.append(el);f.q.questionDef.Components.push({ComponentTypeCode:'NUMBER_BOX_COMPONENT',ComponentID:'number-box-'+i,Marked:1});}}
- if(m==='extraInGaps'){const wrap=document.createElement('div');wrap.className='fitg-component';const el=document.createElement('input');wrap.append(el);f.group.append(wrap);}
+ const mActions = {
+     'manual': () => { f.self.sectionData.activityGroup.isAutoMarked=false; },
+     'assessment': () => { f.self.model.gameMode=2; },
+     'mixed': () => { f.q.questionDef.Components.push({ComponentTypeCode:'TEXT_BOX_COMPONENT'}); },
+     'unmarked': () => { c.marked=0; },
+     'missing': () => { delete s.originalDropDownOptions; },
+     'duplicate': () => { s._shuffledOptions[1].Description=s._shuffledOptions[2].Description; },
+     'padded': () => { o.Description=' wrong '; },
+     'unsafe': () => { o.Description='wrong\u202e'; },
+     'twoCorrect': () => { o.Correct='true'; },
+     'noneCorrect': () => { s._shuffledOptions[2].Correct='false'; },
+     'invalid': () => { o.Validity='false'; },
+     'default': () => { s.metadataInstance.DefaultSelection.Correct='true'; },
+     'selectedMismatch': () => { s._selectedOption=o; },
+     'foreign': () => { c.visualElement=document.body; },
+     'disabled': () => { c.dropDownList.disabled=true; },
+     'multiple': () => { c.dropDownList.multiple=true; },
+     'size': () => { c.dropDownList.size=2; },
+     'optgroup': () => { const g=document.createElement('optgroup');g.append(c.dropDownList.options[1]);c.dropDownList.append(g); },
+     'extraInput': () => { f.group.append(document.createElement('input')); },
+     'extraEditable': () => { const el=document.createElement('div');el.contentEditable='true';el.textContent='edit';f.group.append(el); },
+     'extraMany': () => { for(let i=0;i<9;i++)f.group.append(document.createElement('input')); },
+     'extraTextBoxes': () => { for(let i=0;i<6;i++){const el=document.createElement('input');el.className='text-box-component';f.group.append(el);f.q.questionDef.Components.push({ComponentTypeCode:'TEXT_BOX_COMPONENT',ComponentID:'text-box-'+i,Marked:1});} },
+     'extraNumberBoxes': () => { for(let i=0;i<2;i++){const el=document.createElement('input');el.className='number-box-component';f.group.append(el);f.q.questionDef.Components.push({ComponentTypeCode:'NUMBER_BOX_COMPONENT',ComponentID:'number-box-'+i,Marked:1});} },
+     'extraInGaps': () => { const wrap=document.createElement('div');wrap.className='fitg-component';const el=document.createElement('input');wrap.append(el);f.group.append(wrap); },
+ };
+ mActions[m]?.();
  if(m==='extraSelectsInGaps'){const wrap=document.createElement('div');wrap.className='fitg-component';f.group.append(wrap);for(const select of [...f.group.querySelectorAll('select')])wrap.append(select);
  f.group.append(document.createElement('input'));}
- if(m==='rawMismatch')f.q.questionDef.Components[0].Options=[];
- if(m==='lazyGetter'){delete s._shuffledOptions;Object.defineProperty(s,'shuffledOptions',{get(){throw new Error('must not invoke');}});}
- if(m==='extraSelect')f.group.append(c.dropDownList.cloneNode(true));
- if(m==='missingDefault'){s._selectedOption=null;delete s.metadataInstance.DefaultSelection;delete f.q.questionDef.Components.find(d=>d.ComponentID==='dropdown-0').DefaultSelection;}
- if(m==='nullDefault'){s._selectedOption=null;s.metadataInstance.DefaultSelection=null;f.q.questionDef.Components.find(d=>d.ComponentID==='dropdown-0').DefaultSelection=null;}
- if(m==='indexGetter'){delete f.q.cachedRenderers[1].identifiedComponents;Object.defineProperty(f.q.cachedRenderers[1],'identifiedComponents',{get(){f.getterCalls=(f.getterCalls||0)+1;throw new Error('no getter');}});}
- if(m==='parserGetter'){delete f.q.cachedRenderers[1].identifiedComponents;Object.defineProperty(f.q.cachedRenderers[1],'parser',{get(){f.getterCalls=(f.getterCalls||0)+1;throw new Error('no getter');}});}
- if(m==='optionElement')c.dropDownList.options[1].append(document.createElement('span'));
+ const mActions2 = {
+     'rawMismatch': () => { f.q.questionDef.Components[0].Options=[]; },
+     'lazyGetter': () => { delete s._shuffledOptions;Object.defineProperty(s,'shuffledOptions',{get(){throw new Error('must not invoke');}}); },
+     'extraSelect': () => { f.group.append(c.dropDownList.cloneNode(true)); },
+     'missingDefault': () => { s._selectedOption=null;delete s.metadataInstance.DefaultSelection;delete f.q.questionDef.Components.find(d=>d.ComponentID==='dropdown-0').DefaultSelection; },
+     'nullDefault': () => { s._selectedOption=null;s.metadataInstance.DefaultSelection=null;f.q.questionDef.Components.find(d=>d.ComponentID==='dropdown-0').DefaultSelection=null; },
+     'indexGetter': () => { delete f.q.cachedRenderers[1].identifiedComponents;Object.defineProperty(f.q.cachedRenderers[1],'identifiedComponents',{get(){f.getterCalls=(f.getterCalls||0)+1;throw new Error('no getter');}}); },
+     'parserGetter': () => { delete f.q.cachedRenderers[1].identifiedComponents;Object.defineProperty(f.q.cachedRenderers[1],'parser',{get(){f.getterCalls=(f.getterCalls||0)+1;throw new Error('no getter');}}); },
+     'optionElement': () => { c.dropDownList.options[1].append(document.createElement('span')); },
+ };
+ mActions2[m]?.();
  },mutation);
  assert.equal(await page.evaluate(()=>dropdownFixture.getterCalls||0),0);
  const bad=await detectQuestion(page);assert.equal(bad.kind,'unsupported',mutation);
@@ -95,17 +101,23 @@ assert.equal((await playDropdownRound(page,await detectQuestion(page),{enter:tru
 for(const mutation of ['answer','identity','order','element','focus','ineffective','advance','cached','optionIdentity','template']){
  await setup();d=await detectQuestion(page);
  await page.evaluate(m=>{const f=dropdownFixture,c=f.base['dropdown-0'][0];
- if(m==='ineffective'){f.beforeKey=e=>e.preventDefault();return;}
+ const mActions3 = {
+     'ineffective': () => { f.beforeKey=e=>e.preventDefault();return; },
+ };
+ mActions3[m]?.();
  f.afterChange=()=>{
- if(m==='answer')c.componentState._shuffledOptions[2].Correct='false';
- if(m==='identity')f.base['dropdown-0']=[{...c}];
- if(m==='order')c.componentState._shuffledOptions.reverse();
- if(m==='element')c.dropDownList.replaceWith(c.dropDownList.cloneNode(true));
- if(m==='focus')f.base['dropdown-1'][0].dropDownList.focus();
- if(m==='advance')f.q.questionIndex++;
- if(m==='cached')c.componentState._selectedOption=null;
- if(m==='template')f.q.questionDef.TextTemplate='changed question';
- if(m==='optionIdentity'){const old=c.componentState._shuffledOptions[1],copy={...old};c.componentState._shuffledOptions[1]=copy;c.componentState.originalDropDownOptions[c.componentState.originalDropDownOptions.indexOf(old)]=copy;c.componentState.metadataInstance.Options[c.componentState.metadataInstance.Options.indexOf(old)]=copy;c.componentState._selectedOption=copy;}
+ const mActions4 = {
+     'answer': () => { c.componentState._shuffledOptions[2].Correct='false'; },
+     'identity': () => { f.base['dropdown-0']=[{...c}]; },
+     'order': () => { c.componentState._shuffledOptions.reverse(); },
+     'element': () => { c.dropDownList.replaceWith(c.dropDownList.cloneNode(true)); },
+     'focus': () => { f.base['dropdown-1'][0].dropDownList.focus(); },
+     'advance': () => { f.q.questionIndex++; },
+     'cached': () => { c.componentState._selectedOption=null; },
+     'template': () => { f.q.questionDef.TextTemplate='changed question'; },
+     'optionIdentity': () => { const old=c.componentState._shuffledOptions[1],copy={...old};c.componentState._shuffledOptions[1]=copy;c.componentState.originalDropDownOptions[c.componentState.originalDropDownOptions.indexOf(old)]=copy;c.componentState.metadataInstance.Options[c.componentState.metadataInstance.Options.indexOf(old)]=copy;c.componentState._selectedOption=copy; },
+ };
+ mActions4[m]?.();
  };},mutation);
  const r=await playDropdownRound(page,d,{enter:true,timeout:50});assert.equal(r.status,'stopped',mutation);
  assert.deepEqual(await page.evaluate(()=>[dropdownFixture.keys.length,dropdownFixture.submits,dropdownFixture.nexts]),[2,0,0],mutation);

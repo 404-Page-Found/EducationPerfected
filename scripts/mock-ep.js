@@ -899,110 +899,115 @@ function createServer() {
             res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
             res.end(html);
         };
-        // index.js lands on /app/login and expects the form to be on the expected host.
-        if (url.pathname === '/app/login' || url.pathname === '/login') return send(loginPage);
-        if (url.pathname === '/learning/dashboard') return send(dashboardPage);
-        if (url.pathname === '/lesson-assessment') return send(assessmentPage);
-        if (url.pathname === '/task') return send(starterPage);
-        if (url.pathname === '/task/play') {
-            const start = Number.parseInt(url.searchParams.get('start') || '0', 10);
-            return send(taskPage(start));
-        }
-        if (url.pathname === '/task/play-answers') {
-            const start = Number.parseInt(url.searchParams.get('start') || '0', 10);
-            return send(taskAnswersPage(start));
-        }
-        if (url.pathname === '/dash-task') return send(dashStarterPage);
-        if (url.pathname === '/dash-task/play') {
-            const start = Number.parseInt(url.searchParams.get('start') || '0', 10);
-            return send(dashTaskPage(start));
-        }
-        if (url.pathname === '/dash-task/quiz') return send(dashQuizPage);
-        // Same Dash round OFF the dash route: the model says isDash but the
-        // route is unconfirmed, so the run must refuse by name.
-        if (url.pathname === '/quiz-round') return send(dashQuizPage);
-        // Issue #273 Dash typed rounds: the #272-captured shape, plus the same
-        // page off the dash route so the unconfirmed-route refusal is covered.
-        if (url.pathname === '/dash-task/typed') return send(dashTypedPage);
-        if (url.pathname === '/typed-round') return send(dashTypedPage);
-        // Issue #282 Dash number-box round: the second 2026-11-20 captured
-        // shape, which ships no answer and must refuse by name.
-        if (url.pathname === '/dash-task/number-box') return send(dashNumberBoxPage);
-        if (url.pathname === '/lesson') return send(lessonPage(false));
-        if (url.pathname === '/lesson-dropdown') {
-            const count = Number.parseInt(url.searchParams.get('count') || '5', 10) || 5;
-            const variant = pickAllowed(url.searchParams.get('variant'), ['variables', 'annotated-text', 'sound']);
-            return send(lessonPage(false).replace('</body></html>', `<script>(${installDropdownFixture.toString()})(${count},${JSON.stringify(variant)});</script></body></html>`));
-        }
-        if (url.pathname === '/lesson-textbox') return send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures.textbox)});</script></body></html>`));
-        if (url.pathname === '/lesson-number-box') return send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures.numberbox)});</script></body></html>`));
-        if (url.pathname === '/lesson-dropdown-number-box') {
-            const variant = pickAllowed(url.searchParams.get('variant'), ['unmarked', 'textbox', 'textbox-unmarked', 'boxes-textbox', 'boxes-textbox-unmarked', 'boxes-textbox-delayed']);
-            // 'textbox' adds one lesson text box as a third answer surface
-            // (the three-surface composition of Page's live refusal:
-            // dropdowns, number boxes and a text box sharing one slide; this
-            // fixture still builds four dropdowns, so it models the surface
-            // mix, not the live two-dropdown counts); 'boxes-textbox' drops
-            // the dropdowns entirely and builds exactly Page's live refusal
-            // composition: seven number boxes plus one text box;
-            // '-unmarked' authors every definition Marked 0.
-            const textBoxItem = variant.includes('textbox') ? { id: 'text-0', answer: 'circumference' } : null;
-            const dropdownAnswers = variant.startsWith('boxes-') ? [] : null;
-            const numberBoxItems = variant.startsWith('boxes-') ? [
-                { id: 'box-0', answer: '30' },
-                { id: 'box-1', answer: '94.2', definition: { RoundingTypeCode: 'DP', RoundingAmount: 2 } },
-                { id: 'box-2', answer: '7' },
-                { id: 'box-3', answer: '3.5', definition: { RoundingTypeCode: 'DP', RoundingAmount: 1 } },
-                { id: 'box-4', answer: '12' },
-                { id: 'box-5', answer: '0.25', definition: { RoundingTypeCode: 'DP', RoundingAmount: 2 } },
-                { id: 'box-6', answer: '88' },
-            ] : null;
-            return send(lessonPage(false).replace('</body></html>', `<script>(${installDropdownNumberBoxFixture.toString()})(${JSON.stringify(['unmarked', 'delayed'].find(mode => variant.endsWith(mode)) ?? '')},${JSON.stringify(numberBoxDefinition)},${JSON.stringify(textBoxItem)},${JSON.stringify(dropdownAnswers)},${JSON.stringify(numberBoxItems)});</script></body></html>`));
-        }
-        if (url.pathname === '/lesson-reflection') {
-            const variant = url.searchParams.get('variant') === 'unmarked' ? 'unmarked' : '';
-            return send(lessonPage(false).replace('</body></html>', `<script>(${installReflectionFixture.toString()})(${JSON.stringify(variant)});</script></body></html>`));
-        }
-        if (url.pathname === '/lesson-working-formula') {
-            const variant = pickAllowed(url.searchParams.get('variant'), ['unmarked', 'delayed', 'prefilled', 'twosets', 'hints', 'freeform', 'misbound']);
-            return send(lessonPage(false).replace('</body></html>', `<script>(${installWorkingFormulaFixture.toString()})(${JSON.stringify(variant)});</script></body></html>`));
-        }
-        if (url.pathname === '/lesson-textbox-variables') return send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures['textbox-variables'])});</script></body></html>`));
-        if (url.pathname === '/lesson-number-box-variables') return send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures['numberbox-variables'])});</script></body></html>`));
-        if (url.pathname === '/lesson-textbox-mixed') return send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures['textbox-mixed'])});</script></body></html>`));
-        if (url.pathname === '/lesson-gaps') return send(lessonPage(false).replace('</body></html>', `<script>(${installGapsFixture.toString()})();</script></body></html>`));
-        if (url.pathname === '/lesson-multi') return send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})();</script></body></html>`));
-        // Multi-select surface sharing one slide with two number boxes.
-        if (url.pathname === '/lesson-multi-number-box') {
-            const items = [{ id: 'box-0', answer: '30' }, { id: 'box-1', answer: '7' }];
-            return send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})();(${installDropdownNumberBoxFixture.toString()})(${JSON.stringify('')},${JSON.stringify(numberBoxDefinition)},${JSON.stringify(null)},${JSON.stringify([])},${JSON.stringify(items)},true);</script></body></html>`));
-        }
-        // Multi-select surface sharing one slide with gaps and highlight
-        // surfaces: the multi fixture owns the Submit button.
-        if (url.pathname === '/lesson-multi-gaps-highlight') {
-            // The base lesson page's multi definition carries no Marked flag;
-            // the composed slide authors it marked like the other surfaces.
-            return send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})();multiFixture.comp.Marked=1;(${installGapsFixture.toString()})({keepExisting:true});(${installHighlightFixture.toString()})({keepExisting:true});</script></body></html>`));
-        }
-        // A single-choice group sharing one slide with a multi-select sibling.
-        if (url.pathname === '/lesson-multi-single-choice') {
-            return send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})(true);</script></body></html>`));
-        }
-        if (url.pathname === '/lesson-async') return send(lessonAsyncPage);
-        if (url.pathname === '/audio') return send(audioPage(2));
-        if (url.pathname === '/dictation') return send(audioPage(3));
-        if (url.pathname === '/audio-reject') return send(audioRejectPage(LIST_SELF_TEST_VALUE));
-        // negative gate fixture: the same audio task but ASSIGNED (_taskID set)
-        // - the self-test list signal is absent, so the run must stop unanswered
-        if (url.pathname === '/audio-assigned') return send(audioRejectPage({ ...LIST_SELF_TEST_VALUE, _taskID: 81234567 }));
-        // negative gate fixtures: sectionData PRESENT but wrong (empty object,
-        // null, or a number) on a list-shaped task - ONLY undefined is the
-        // captured absent shape, so every one of these must stop unanswered
-        if (url.pathname === '/audio-malformed') {
-            const sd = url.searchParams.get('sd') || 'object';
-            const snippet = { null: ', sectionData: null', number: ', sectionData: 0' }[sd] ?? ', sectionData: {}';
-            return send(audioRejectPage(LIST_SELF_TEST_VALUE, snippet));
-        }
+        const routes = {
+            // index.js lands on /app/login and expects the form to be on the expected host.
+            '/app/login': () => send(loginPage),
+            '/login': () => send(loginPage),
+            '/learning/dashboard': () => send(dashboardPage),
+            '/lesson-assessment': () => send(assessmentPage),
+            '/task': () => send(starterPage),
+            '/task/play': () => {
+                const start = Number.parseInt(url.searchParams.get('start') || '0', 10);
+                return send(taskPage(start));
+            },
+            '/task/play-answers': () => {
+                const start = Number.parseInt(url.searchParams.get('start') || '0', 10);
+                return send(taskAnswersPage(start));
+            },
+            '/dash-task': () => send(dashStarterPage),
+            '/dash-task/play': () => {
+                const start = Number.parseInt(url.searchParams.get('start') || '0', 10);
+                return send(dashTaskPage(start));
+            },
+            '/dash-task/quiz': () => send(dashQuizPage),
+            // Same Dash round OFF the dash route: the model says isDash but the
+            // route is unconfirmed, so the run must refuse by name.
+            '/quiz-round': () => send(dashQuizPage),
+            // Issue #273 Dash typed rounds: the #272-captured shape, plus the same
+            // page off the dash route so the unconfirmed-route refusal is covered.
+            '/dash-task/typed': () => send(dashTypedPage),
+            '/typed-round': () => send(dashTypedPage),
+            // Issue #282 Dash number-box round: the second 2026-11-20 captured
+            // shape, which ships no answer and must refuse by name.
+            '/dash-task/number-box': () => send(dashNumberBoxPage),
+            '/lesson': () => send(lessonPage(false)),
+            '/lesson-dropdown': () => {
+                const count = Number.parseInt(url.searchParams.get('count') || '5', 10) || 5;
+                const variant = pickAllowed(url.searchParams.get('variant'), ['variables', 'annotated-text', 'sound']);
+                return send(lessonPage(false).replace('</body></html>', `<script>(${installDropdownFixture.toString()})(${count},${JSON.stringify(variant)});</script></body></html>`));
+            },
+            '/lesson-textbox': () => send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures.textbox)});</script></body></html>`)),
+            '/lesson-number-box': () => send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures.numberbox)});</script></body></html>`)),
+            '/lesson-dropdown-number-box': () => {
+                const variant = pickAllowed(url.searchParams.get('variant'), ['unmarked', 'textbox', 'textbox-unmarked', 'boxes-textbox', 'boxes-textbox-unmarked', 'boxes-textbox-delayed']);
+                // 'textbox' adds one lesson text box as a third answer surface
+                // (the three-surface composition of Page's live refusal:
+                // dropdowns, number boxes and a text box sharing one slide; this
+                // fixture still builds four dropdowns, so it models the surface
+                // mix, not the live two-dropdown counts); 'boxes-textbox' drops
+                // the dropdowns entirely and builds exactly Page's live refusal
+                // composition: seven number boxes plus one text box;
+                // '-unmarked' authors every definition Marked 0.
+                const textBoxItem = variant.includes('textbox') ? { id: 'text-0', answer: 'circumference' } : null;
+                const dropdownAnswers = variant.startsWith('boxes-') ? [] : null;
+                const numberBoxItems = variant.startsWith('boxes-') ? [
+                    { id: 'box-0', answer: '30' },
+                    { id: 'box-1', answer: '94.2', definition: { RoundingTypeCode: 'DP', RoundingAmount: 2 } },
+                    { id: 'box-2', answer: '7' },
+                    { id: 'box-3', answer: '3.5', definition: { RoundingTypeCode: 'DP', RoundingAmount: 1 } },
+                    { id: 'box-4', answer: '12' },
+                    { id: 'box-5', answer: '0.25', definition: { RoundingTypeCode: 'DP', RoundingAmount: 2 } },
+                    { id: 'box-6', answer: '88' },
+                ] : null;
+                return send(lessonPage(false).replace('</body></html>', `<script>(${installDropdownNumberBoxFixture.toString()})(${JSON.stringify(['unmarked', 'delayed'].find(mode => variant.endsWith(mode)) ?? '')},${JSON.stringify(numberBoxDefinition)},${JSON.stringify(textBoxItem)},${JSON.stringify(dropdownAnswers)},${JSON.stringify(numberBoxItems)});</script></body></html>`));
+            },
+            '/lesson-reflection': () => {
+                const variant = url.searchParams.get('variant') === 'unmarked' ? 'unmarked' : '';
+                return send(lessonPage(false).replace('</body></html>', `<script>(${installReflectionFixture.toString()})(${JSON.stringify(variant)});</script></body></html>`));
+            },
+            '/lesson-working-formula': () => {
+                const variant = pickAllowed(url.searchParams.get('variant'), ['unmarked', 'delayed', 'prefilled', 'twosets', 'hints', 'freeform', 'misbound']);
+                return send(lessonPage(false).replace('</body></html>', `<script>(${installWorkingFormulaFixture.toString()})(${JSON.stringify(variant)});</script></body></html>`));
+            },
+            '/lesson-textbox-variables': () => send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures['textbox-variables'])});</script></body></html>`)),
+            '/lesson-number-box-variables': () => send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures['numberbox-variables'])});</script></body></html>`)),
+            '/lesson-textbox-mixed': () => send(lessonPage(false).replace('</body></html>', `<script>(${installInputBoxFixture.toString()})(${JSON.stringify(inputBoxFixtures['textbox-mixed'])});</script></body></html>`)),
+            '/lesson-gaps': () => send(lessonPage(false).replace('</body></html>', `<script>(${installGapsFixture.toString()})();</script></body></html>`)),
+            '/lesson-multi': () => send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})();</script></body></html>`)),
+            // Multi-select surface sharing one slide with two number boxes.
+            '/lesson-multi-number-box': () => {
+                const items = [{ id: 'box-0', answer: '30' }, { id: 'box-1', answer: '7' }];
+                return send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})();(${installDropdownNumberBoxFixture.toString()})(${JSON.stringify('')},${JSON.stringify(numberBoxDefinition)},${JSON.stringify(null)},${JSON.stringify([])},${JSON.stringify(items)},true);</script></body></html>`));
+            },
+            // Multi-select surface sharing one slide with gaps and highlight
+            // surfaces: the multi fixture owns the Submit button.
+            '/lesson-multi-gaps-highlight': () => {
+                // The base lesson page's multi definition carries no Marked flag;
+                // the composed slide authors it marked like the other surfaces.
+                return send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})();multiFixture.comp.Marked=1;(${installGapsFixture.toString()})({keepExisting:true});(${installHighlightFixture.toString()})({keepExisting:true});</script></body></html>`));
+            },
+            // A single-choice group sharing one slide with a multi-select sibling.
+            '/lesson-multi-single-choice': () => {
+                return send(lessonPage(false).replace('</body></html>', `<script>(${installMultiChoiceFixture.toString()})(true);</script></body></html>`));
+            },
+            '/lesson-async': () => send(lessonAsyncPage),
+            '/audio': () => send(audioPage(2)),
+            '/dictation': () => send(audioPage(3)),
+            '/audio-reject': () => send(audioRejectPage(LIST_SELF_TEST_VALUE)),
+            // negative gate fixture: the same audio task but ASSIGNED (_taskID set)
+            // - the self-test list signal is absent, so the run must stop unanswered
+            '/audio-assigned': () => send(audioRejectPage({ ...LIST_SELF_TEST_VALUE, _taskID: 81234567 })),
+            // negative gate fixtures: sectionData PRESENT but wrong (empty object,
+            // null, or a number) on a list-shaped task - ONLY undefined is the
+            // captured absent shape, so every one of these must stop unanswered
+            '/audio-malformed': () => {
+                const sd = url.searchParams.get('sd') || 'object';
+                const snippet = { null: ', sectionData: null', number: ', sectionData: 0' }[sd] ?? ', sectionData: {}';
+                return send(audioRejectPage(LIST_SELF_TEST_VALUE, snippet));
+            },
+
+        };
+        if (Object.hasOwn(routes, url.pathname)) return routes[url.pathname]();
         res.writeHead(404, { 'content-type': 'text/plain' });
         res.end('not found');
     });

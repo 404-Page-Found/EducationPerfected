@@ -44,60 +44,64 @@ if (process.env.EP_DRAIN_PRELOAD === '1') {
 } else (async () => {
     const force = process.argv.includes('--force');
     for (const entry of ['../index.js', '../bin/launch.js']) for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-        const server = createServer();
-        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-        const origin = `http://127.0.0.1:${server.address().port}`;
-        const env = { ...process.env, EP_TEST_BOOT: '1', EP_LOGIN_URL: origin + '/app/login', EP_LOGIN_HOST: '127.0.0.1', EP_DRAIN_PRELOAD: '1', EP_DRAIN_HANG: force ? '1' : '0' };
-        delete env.EP_EMAIL; delete env.EP_PASSWORD;
-        const child = spawn(process.execPath, ['--require', __filename, path.join(__dirname, entry)], { env, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
-        let output = '', browser;
-        child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });
-        const closed = new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })));
-        const wait = async predicate => {
-            const deadline = Date.now() + 15000;
-            while (!predicate()) {
-                if (child.exitCode !== null || child.signalCode !== null || Date.now() >= deadline) throw new Error('Legacy drain checkpoint failed: ' + output);
-                await new Promise(resolve => setTimeout(resolve, 20));
-            }
-        };
-        try {
-            await wait(() => output.includes('Log in manually in the opened browser window.'));
-            const endpoint = /EP_WS_ENDPOINT=(\S+)/.exec(output)?.[1];
-            browser = await puppeteer.connect({ browserWSEndpoint: endpoint });
-            const page = (await browser.pages())[0];
-            await page.type('#loginId', 'fixture-user'); await page.type('#password', 'fixture-only'); await page.click('form button');
-            await wait(() => output.includes('fully Loaded.'));
-            // Selection interruption intentionally preserves dialogs and skips
-            // destructive modal cleanup. Use a non-selection local fixture so
-            // the legacy $$eval cleanup delay is actually exercised.
-            await page.goto(origin + '/audio');
-            await page.evaluate(() => { void window.startAnswer(); });
-            await wait(() => output.includes('answerLoop entered.'));
-            // Explicit stop leaves the real run active until cleanup drains.
-            await page.evaluate(() => { void window.epTestStop(); });
-            await wait(() => output.includes('DRAIN_DELAY_ENTERED'));
-            const signaledAt = Date.now(); child.kill(signal);
-            await new Promise(resolve => setTimeout(resolve, 3300));
-            assert.equal(child.exitCode, null, output); assert.equal(child.signalCode, null, output);
-            assert.equal(browser.connected, true, 'Browser must remain alive beyond the old 3s deadline');
-            if (force) child.kill(signal === 'SIGINT' ? 'SIGTERM' : 'SIGINT');
-            const result = await Promise.race([closed, new Promise((_, reject) => {
-                const timer = setTimeout(() => reject(new Error('Legacy drain did not exit: ' + output)), 10000); timer.unref();
-            })]);
-            assert.equal(result.signal, null, output); assert.equal(result.code, { SIGINT: 130, SIGHUP: 129 }[signal] ?? 143, output);
-            if (force) {
-                assert.ok(output.includes('Second interrupt received; forcing browser shutdown.'), output);
-                assert.ok(!output.includes('DRAIN_DELAY_FINISHED'), output);
-            } else {
-                assert.ok(Date.now() - signaledAt > 4000, output);
-                assert.ok(output.includes('DRAIN_DELAY_FINISHED'), output); assert.ok(output.includes('answerLoop Exited.'), output);
-            }
-            await assert.rejects(() => puppeteer.connect({ browserWSEndpoint: endpoint }));
-            console.log(`Legacy ${force ? 'hung drain forced only by second interrupt' : 'active drain >3s completed before browser close'}: ${entry} / ${signal}`);
-        } finally {
-            if (browser) await browser.close().catch(() => {});
-            try { cleanupTestProcess(child); } catch {}
-            server.close();
-        }
+        await runDrainCase(entry, signal, force);
     }
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+async function runDrainCase(entry, signal, force) {
+    const server = createServer();
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const env = { ...process.env, EP_TEST_BOOT: '1', EP_LOGIN_URL: origin + '/app/login', EP_LOGIN_HOST: '127.0.0.1', EP_DRAIN_PRELOAD: '1', EP_DRAIN_HANG: force ? '1' : '0' };
+    delete env.EP_EMAIL; delete env.EP_PASSWORD;
+    const child = spawn(process.execPath, ['--require', __filename, path.join(__dirname, entry)], { env, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+    let output = '', browser;
+    child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });
+    const closed = new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })));
+    const wait = async predicate => {
+        const deadline = Date.now() + 15000;
+        while (!predicate()) {
+            if (child.exitCode !== null || child.signalCode !== null || Date.now() >= deadline) throw new Error('Legacy drain checkpoint failed: ' + output);
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+    };
+    try {
+        await wait(() => output.includes('Log in manually in the opened browser window.'));
+        const endpoint = /EP_WS_ENDPOINT=(\S+)/.exec(output)?.[1];
+        browser = await puppeteer.connect({ browserWSEndpoint: endpoint });
+        const page = (await browser.pages())[0];
+        await page.type('#loginId', 'fixture-user'); await page.type('#password', 'fixture-only'); await page.click('form button');
+        await wait(() => output.includes('fully Loaded.'));
+        // Selection interruption intentionally preserves dialogs and skips
+        // destructive modal cleanup. Use a non-selection local fixture so
+        // the legacy $$eval cleanup delay is actually exercised.
+        await page.goto(origin + '/audio');
+        await page.evaluate(() => { void window.startAnswer(); });
+        await wait(() => output.includes('answerLoop entered.'));
+        // Explicit stop leaves the real run active until cleanup drains.
+        await page.evaluate(() => { void window.epTestStop(); });
+        await wait(() => output.includes('DRAIN_DELAY_ENTERED'));
+        const signaledAt = Date.now(); child.kill(signal);
+        await new Promise(resolve => setTimeout(resolve, 3300));
+        assert.equal(child.exitCode, null, output); assert.equal(child.signalCode, null, output);
+        assert.equal(browser.connected, true, 'Browser must remain alive beyond the old 3s deadline');
+        if (force) child.kill(signal === 'SIGINT' ? 'SIGTERM' : 'SIGINT');
+        const result = await Promise.race([closed, new Promise((_, reject) => {
+            const timer = setTimeout(() => reject(new Error('Legacy drain did not exit: ' + output)), 10000); timer.unref();
+        })]);
+        assert.equal(result.signal, null, output); assert.equal(result.code, { SIGINT: 130, SIGHUP: 129 }[signal] ?? 143, output);
+        if (force) {
+            assert.ok(output.includes('Second interrupt received; forcing browser shutdown.'), output);
+            assert.ok(!output.includes('DRAIN_DELAY_FINISHED'), output);
+        } else {
+            assert.ok(Date.now() - signaledAt > 4000, output);
+            assert.ok(output.includes('DRAIN_DELAY_FINISHED'), output); assert.ok(output.includes('answerLoop Exited.'), output);
+        }
+        await assert.rejects(() => puppeteer.connect({ browserWSEndpoint: endpoint }));
+        console.log(`Legacy ${force ? 'hung drain forced only by second interrupt' : 'active drain >3s completed before browser close'}: ${entry} / ${signal}`);
+    } finally {
+        if (browser) await browser.close().catch(() => {});
+        try { cleanupTestProcess(child); } catch {}
+        server.close();
+    }
+}
