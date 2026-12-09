@@ -74,49 +74,45 @@ function safeRuntimeRoot(tmp,own){
 
 // What "remove the program" means per install method. null = nothing the CLI
 // can safely remove; it prints what it could not remove instead.
+const posixFiles=(install,{ownedFiles})=>({kind:'posix-files',files:ownedFiles,detail:'deletes '+ownedFiles.join(', ')});
+const packagePlan=(command)=>({kind:'package',command,detail:'runs '+command.join(' ')});
+const REMOVAL_PLANS={
+ 'setup-exe':(install,{platform,executable})=>{
+  if(platform!=='win32')return null;
+  // Records written before the installer escaped non-ASCII characters came
+  // back mangled (ANSI write, UTF-8 read), pointing the handoff at a path
+  // that does not exist: the app quit and the uninstaller never started.
+  // Inno always places unins000.exe next to the executable, so fall back to
+  // it and old installs still uninstall.
+  let uninstaller=install.uninstaller&&fs.existsSync(install.uninstaller)?install.uninstaller:null;
+  if(!uninstaller){
+   const fallback=path.join(path.dirname(executable),'unins000.exe');
+   uninstaller=fs.existsSync(fallback)?fallback:null;
+  }
+  return uninstaller?{kind:'inno',uninstaller}:null;
+ },
+ 'raw-exe':(install,ctx)=>ctx.platform==='win32'
+  ?{kind:'helper-files',files:ctx.ownedFiles,pathEntries:install.pathEntries,shortcuts:install.shortcuts,detail:'a background helper removes the executable'+(install.pathEntries.length?' and its PATH entry':'')+' after this program exits'}
+  :posixFiles(install,ctx),
+ 'raw-binary':posixFiles,
+ 'install-sh':posixFiles,
+ npm:(install,{platform})=>platform==='win32'
+  ?{kind:'helper-npm',detail:'a background helper runs npm uninstall -g '+PACKAGE_NAME+' after this program exits'}
+  :{kind:'npm-direct',detail:'runs npm uninstall -g '+PACKAGE_NAME},
+ deb:()=>packagePlan(['sudo','apt','remove',PACKAGE_NAME]),
+ rpm:()=>packagePlan(['sudo','rpm','-e',PACKAGE_NAME]),
+ // No receipt id means no receipt can be forgotten; without one this is a
+ // manual removal, not a null argument to spawn. Recursive removal is
+ // restricted to the one app bundle path the .pkg installer records: a
+ // writable record must not turn uninstall into arbitrary sudo rm -rf.
+ pkg:(install,{ownedFiles})=>install.receipt?{kind:'pkg',files:ownedFiles,directories:(install.directories||[]).filter(directory=>PKG_APP_DIRECTORIES.has(directory)),receipt:install.receipt,detail:'removes the installed files and the desktop app with sudo and forgets the installer receipt'}:null,
+};
+REMOVAL_PLANS['install-ps1']=REMOVAL_PLANS['raw-exe'];
 function removalPlan(install,{platform,executable}){
  const recordFile=fs.existsSync(recordPathFor(executable))?recordPathFor(executable):null;
  const ownedFiles=[...new Set([...install.files,...(recordFile?[recordFile]:[])])];
- switch(install.method){
-  case 'setup-exe':{
-   if(platform!=='win32')return null;
-   // Records written before the installer escaped non-ASCII characters came
-   // back mangled (ANSI write, UTF-8 read), pointing the handoff at a path
-   // that does not exist: the app quit and the uninstaller never started.
-   // Inno always places unins000.exe next to the executable, so fall back to
-   // it and old installs still uninstall.
-   let uninstaller=install.uninstaller&&fs.existsSync(install.uninstaller)?install.uninstaller:null;
-   if(!uninstaller){
-    const fallback=path.join(path.dirname(executable),'unins000.exe');
-    uninstaller=fs.existsSync(fallback)?fallback:null;
-   }
-   return uninstaller?{kind:'inno',uninstaller}:null;
-  }
-  case 'raw-exe':
-  case 'install-ps1':
-   return platform==='win32'
-    ?{kind:'helper-files',files:ownedFiles,pathEntries:install.pathEntries,shortcuts:install.shortcuts,detail:'a background helper removes the executable'+(install.pathEntries.length?' and its PATH entry':'')+' after this program exits'}
-    :{kind:'posix-files',files:ownedFiles,detail:'deletes '+ownedFiles.join(', ')};
-  case 'raw-binary':
-  case 'install-sh':
-   return {kind:'posix-files',files:ownedFiles,detail:'deletes '+ownedFiles.join(', ')};
-  case 'npm':
-   return platform==='win32'
-    ?{kind:'helper-npm',detail:'a background helper runs npm uninstall -g '+PACKAGE_NAME+' after this program exits'}
-    :{kind:'npm-direct',detail:'runs npm uninstall -g '+PACKAGE_NAME};
-  case 'deb':
-   return {kind:'package',command:['sudo','apt','remove',PACKAGE_NAME],detail:'runs sudo apt remove '+PACKAGE_NAME};
-  case 'rpm':
-   return {kind:'package',command:['sudo','rpm','-e',PACKAGE_NAME],detail:'runs sudo rpm -e '+PACKAGE_NAME};
-  case 'pkg':
-   // No receipt id means no receipt can be forgotten; without one this is a
-   // manual removal, not a null argument to spawn. Recursive removal is
-   // restricted to the one app bundle path the .pkg installer records: a
-   // writable record must not turn uninstall into arbitrary sudo rm -rf.
-   return install.receipt?{kind:'pkg',files:ownedFiles,directories:(install.directories||[]).filter(directory=>PKG_APP_DIRECTORIES.has(directory)),receipt:install.receipt,detail:'removes the installed files and the desktop app with sudo and forgets the installer receipt'}:null;
-  default:
-   return null;
- }
+ const build=Object.hasOwn(REMOVAL_PLANS,install.method)?REMOVAL_PLANS[install.method]:null;
+ return build?build(install,{platform,executable,ownedFiles}):null;
 }
 
 async function removeLogin(c,store){
@@ -218,6 +214,16 @@ const PROGRAM_REMOVERS={
  },
 };
 
+async function runInnoUninstall({plan,confirmInno,output,pid,log,tmpDir,env,spawnDetached}){
+ if(!await confirmInno()){
+  output.write('Uninstall cancelled; nothing removed.\n');
+  return {cancelled:true};
+ }
+ await startWindowsUninstallHelper({pid,mode:'inno',log,uninstaller:plan.uninstaller,tmp:tmpDir,env,spawnDetached,waitReady:waitForHelperReady});
+ output.write('The uninstaller starts after this program exits, so the running program can be removed. Uninstaller log: '+log+'\n');
+ return {helperStarted:true};
+}
+
 async function uninstallCommand({store,ownDirectory,cleanupOwn,home,executable=process.execPath,platform=process.platform,env=process.env,pid=process.pid,tmpDir=os.tmpdir(),confirm=confirmUninstall,confirmInno=confirmInnoUninstall,waitForHelperReady,output=process.stdout,spawn=require('node:child_process').spawnSync,spawnDetached=(command,args)=>require('./windows-helper-spawn').spawnBackgroundHelper(command,args)}={}){
  const install=detectInstall({executable,platform,env,spawn});
  output.write(install.inferred
@@ -226,15 +232,7 @@ async function uninstallCommand({store,ownDirectory,cleanupOwn,home,executable=p
  const plan=removalPlan(install,{platform,executable});
  const log=path.join(tmpDir,'educationperfected-uninstall.log');
  // The setup exe's own uninstaller owns the whole flow, including its prompts.
- if(plan&&plan.kind==='inno'){
-  if(!await confirmInno()){
-   output.write('Uninstall cancelled; nothing removed.\n');
-   return {cancelled:true};
-  }
-  await startWindowsUninstallHelper({pid,mode:'inno',log,uninstaller:plan.uninstaller,tmp:tmpDir,env,spawnDetached,waitReady:waitForHelperReady});
-  output.write('The uninstaller starts after this program exits, so the running program can be removed. Uninstaller log: '+log+'\n');
-  return {helperStarted:true};
- }
+ if(plan&&plan.kind==='inno')return runInnoUninstall({plan,confirmInno,output,pid,log,tmpDir,env,spawnDetached});
  const choices=await confirm(undefined,undefined,plan?plan.detail:null);
  if(!choices||(!choices.login&&!choices.data&&!choices.browsers&&!choices.program)){output.write('Uninstall cancelled; no app data, browser downloads, saved login or program removed.\n');return {cancelled:true};}
  const root=storageRoot(home),release=acquireMaintenance(root);
@@ -246,9 +244,12 @@ async function uninstallCommand({store,ownDirectory,cleanupOwn,home,executable=p
   if(choices.browsers&&fs.existsSync(browsers))removeBrowsers(c,browsers);
   if(choices.data)await removeData(c,{root,tmp,ownDirectory,cleanupOwn,platform,env,home});
  }finally{release();}
- // Removing the root is best-effort: entries the user chose to keep make it
- // non-empty, which is deliberate, not a failure.
- try{fs.rmdirSync(root);}catch(error){if(error.code!=='ENOENT'&&error.code!=='ENOTEMPTY'&&error.code!=='ENOTDIR')c.incomplete=true;}
+ return finishUninstall(c,{root,choices,plan,output,log,executable});
+}
+// Removing the root is best-effort: entries the user chose to keep make it
+// non-empty, which is deliberate, not a failure.
+async function finishUninstall(c,{root,choices,plan,output,log,executable}){
+ try{fs.rmdirSync(root);}catch(error){if(!['ENOENT','ENOTEMPTY','ENOTDIR'].includes(error.code))c.incomplete=true;}
  output.write((c.incomplete?'Uninstall incomplete; retained data remains.':'Requested items removed.')+'\n');
  // Program removal runs last: on Windows a helper waits for this process to
  // exit, so nothing below may need the executable again.
