@@ -2412,7 +2412,8 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
                     await CLEANUP;
                     if (accuracyRun) {
                         const acc = accuracyRun.accuracy();
-                        console.log(`Accuracy this run: target ${accuracyRun.target}%, first-try ${accuracyRun.stats.attempts - accuracyRun.stats.mistakes}/${accuracyRun.stats.attempts}${acc === null ? '' : ` (${acc.toFixed(1)}%)`}.`);
+                        const accText = acc === null ? '' : ` (${acc.toFixed(1)}%)`;
+                        console.log(`Accuracy this run: target ${accuracyRun.target}%, first-try ${accuracyRun.stats.attempts - accuracyRun.stats.mistakes}/${accuracyRun.stats.attempts}${accText}.`);
                     }
                     if (futileStop) supportReport.record('text', 'refused', 'futility-guard');
                     console.log(`answerLoop Exited. (reason=${runReason}, futileStop=${futileStop})`);

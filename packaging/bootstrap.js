@@ -125,8 +125,11 @@ async function main() {
         const manifest = JSON.parse(getAsset('manifest', 'utf8'));
         const file = path.join(dir, 'keyring.node');
         fs.writeFileSync(file, Buffer.from(getAsset('native')), { mode: 0o600 });
+        if (process.platform === 'win32') {
+            windowsBinding = require('../lib/packaged-windows-binding').createWindowsBinding(file, { onIdle: () => { if (cleanupPending) cleanup(); } });
+        }
         require('../lib/native-binding').setPackagedBinding(process.platform === 'win32'
-            ? (windowsBinding = require('../lib/packaged-windows-binding').createWindowsBinding(file, { onIdle: () => { if (cleanupPending) cleanup(); } }))
+            ? windowsBinding
             : createRequire(process.execPath)(file));
         if (parsed.command === 'uninstall') {
             handoffSignals();

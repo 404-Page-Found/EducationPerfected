@@ -11,7 +11,7 @@ payload="$4/app-payload"
 # The app payload includes Electron's Chromium. Package file extraction installs
 # the browser; do not run the terminal CLI's separate Chrome download.
 case "$version" in (*[!0-9.]*|'') echo "version must be numeric parts"; exit 1;; (*) ;; esac
-identical() { cmp -s "$1" "$2" || { echo "package payload is not byte-identical to the validated candidate: $1"; exit 1; }; }
+identical() { local left=$1 right=$2; cmp -s "$left" "$right" || { echo "package payload is not byte-identical to the validated candidate: $left"; exit 1; }; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 case "$target" in
@@ -42,11 +42,12 @@ case "$target" in
     work=$(mktemp -d)
     # .desktop entry and icon shared by the deb and rpm payloads.
     desktop_file() {
-      mkdir -p "$1/usr/share/applications" "$1/usr/share/icons/hicolor/256x256/apps" "$1/usr/lib/educationperfected"
-      printf '[Desktop Entry]\nType=Application\nName=EducationPerfected\nComment=Education Perfect helper\nExec=/usr/lib/educationperfected/app/educationperfected-app\nIcon=educationperfected\nTerminal=false\nCategories=Education;\n' > "$1/usr/share/applications/educationperfected.desktop"
-      cp "$payload/resources/branding/icon-256.png" "$1/usr/share/icons/hicolor/256x256/apps/educationperfected.png"
-      cp -R "$payload" "$1/usr/lib/educationperfected/app"
-      chmod 755 "$1/usr/lib/educationperfected/app/educationperfected-app"
+      local root=$1
+      mkdir -p "$root/usr/share/applications" "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/lib/educationperfected"
+      printf '[Desktop Entry]\nType=Application\nName=EducationPerfected\nComment=Education Perfect helper\nExec=/usr/lib/educationperfected/app/educationperfected-app\nIcon=educationperfected\nTerminal=false\nCategories=Education;\n' > "$root/usr/share/applications/educationperfected.desktop"
+      cp "$payload/resources/branding/icon-256.png" "$root/usr/share/icons/hicolor/256x256/apps/educationperfected.png"
+      cp -R "$payload" "$root/usr/lib/educationperfected/app"
+      chmod 755 "$root/usr/lib/educationperfected/app/educationperfected-app"
     }
     # .deb
     mkdir -p "$work/deb/DEBIAN" "$work/deb/usr/bin"

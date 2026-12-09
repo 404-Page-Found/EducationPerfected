@@ -58,7 +58,7 @@ const COUNT_KEY_RE = /^[A-Za-z][A-Za-z0-9.]{0,39}$/;
 const MAX_GUARD_COUNTS = 12;
 const validCounts = c => !!c && typeof c === 'object' && !Array.isArray(c) && Object.keys(c).length <= MAX_GUARD_COUNTS
     && Object.keys(c).every(k => COUNT_KEY_RE.test(k) && Number.isSafeInteger(c[k]) && c[k] >= 0 && c[k] <= MAX_COUNT);
-const countsText = c => { const e = Object.entries(c || {}).sort(([a], [b]) => a.localeCompare(b)); return e.length ? ` (${e.map(([k, v]) => `${k} ${v}`).join(', ')})` : ''; };
+const countsText = c => { const e = Object.entries(c || {}).sort(([a], [b]) => a.localeCompare(b)); const parts = e.map(([k, v]) => `${k} ${v}`).join(', '); return e.length ? ` (${parts})` : ''; };
 const VERSION_RE = /^20\d{2}\.(?:[1-9]|1[0-2])\.(?:[1-9]|[12]\d|3[01])$/;
 const MAX_BODY_BYTES = 2048;
 const DEFAULT_DAILY_CAP = 30;
@@ -171,7 +171,8 @@ function shapeLine(s) {
     const components = s.components.join(', ') || 'none';
     const lines = [`- x${s.count}: branch ${s.branch}, guard ${s.guard || 'unknown'}${countsText(s.guard_counts)}, game mode ${s.game_mode}, question type ${known(s.question_type)}, ${known(s.component_count)} components (${components}), controls ${controls}`];
     for (const e of s.inventory || []) {
-        lines.push(`  - ${e.type}: marked ${known(e.marked)}, multi ${known(e.multi)}, options ${known(e.options)}, controls ${CONTROL_KEYS.map(k => `${k} ${known(e.controls[k])}`).join(', ')}`);
+        const controls = CONTROL_KEYS.map(k => `${k} ${known(e.controls[k])}`).join(', ');
+        lines.push(`  - ${e.type}: marked ${known(e.marked)}, multi ${known(e.multi)}, options ${known(e.options)}, controls ${controls}`);
     }
     return lines.join('\n');
 }
