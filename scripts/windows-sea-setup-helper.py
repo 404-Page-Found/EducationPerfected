@@ -22,22 +22,25 @@ def setup(root, state, mode):
     cache_spec=importlib.util.spec_from_file_location('inert_browser_cache',pathlib.Path(__file__).with_name('seed-inert-browser-cache.py'))
     cache=importlib.util.module_from_spec(cache_spec);cache_spec.loader.exec_module(cache)
     cache.seed(root/'home',platform_name='win32')
-    prompts=[(b'EP email',b'fixture@example.test\r'),(b'EP password',b'synthetic-sea-delete\r')]
+    PROMPT_EMAIL=b'EP email'
+    PROMPT_PASSWORD=b'EP password'
+    FIXTURE_EMAIL=b'fixture@example.test\r'
+    prompts=[(PROMPT_EMAIL,FIXTURE_EMAIL),(PROMPT_PASSWORD,b'synthetic-sea-delete\r')]
     saved=b'Login saved in the OS credential store. Run the CLI to sign in.'
     expected=saved
     forbidden=()
-    if mode=='cancel-email':prompts=[(b'EP email',b'\r')]
-    if mode=='cancel-password':prompts=[(b'EP email',b'fixture@example.test\r'),(b'EP password',b'\r')]
+    if mode=='cancel-email':prompts=[(PROMPT_EMAIL,b'\r')]
+    if mode=='cancel-password':prompts=[(PROMPT_EMAIL,FIXTURE_EMAIL),(PROMPT_PASSWORD,b'\r')]
     if mode!='save':
         expected=b'Setup cancelled; no login saved.'
         forbidden=(saved,)
     expected_exit=0
     if mode.startswith('interrupt-'):
         expected_exit=130
-        expected=b'EP email' if mode=='interrupt-email' else b'EP password'
+        expected=PROMPT_EMAIL if mode=='interrupt-email' else PROMPT_PASSWORD
         forbidden=(saved,b'Setup cancelled; no login saved.')
-        prompts=[(b'EP email',b'\x03')] if mode=='interrupt-email' else [(b'EP email',b'fixture@example.test\r'),(b'EP password',b'\x03')]
-        if mode=='interrupt-email':forbidden+=(b'EP password',)
+        prompts=[(PROMPT_EMAIL,b'\x03')] if mode=='interrupt-email' else [(PROMPT_EMAIL,FIXTURE_EMAIL),(PROMPT_PASSWORD,b'\x03')]
+        if mode=='interrupt-email':forbidden+=(PROMPT_PASSWORD,)
     state['attempted']=True
     def closed():state['closed']=True
     conpty.run_console(str(executable),['setup'],env,str(root/'home'),prompts,expected,on_closed=closed,forbidden_output=forbidden,expected_exit=expected_exit)

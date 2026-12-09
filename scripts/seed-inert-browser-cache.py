@@ -12,7 +12,12 @@ def seed(home, platform_name=None, arch=None):
     pins=json.loads((repo/'packaging'/'browser-downloads.json').read_text())
     platform_name=platform_name or sys.platform
     arch=arch or platform.machine().lower()
-    target=('win64' if platform_name=='win32' else ('mac-arm64' if arch in ('arm64','aarch64') else 'mac-x64') if platform_name=='darwin' else 'linux-arm64' if arch in ('arm64','aarch64') else 'linux64')
+    if platform_name=='win32':
+        target='win64'
+    elif platform_name=='darwin':
+        target='mac-arm64' if arch in ('arm64','aarch64') else 'mac-x64'
+    else:
+        target='linux-arm64' if arch in ('arm64','aarch64') else 'linux64'
     pin=next(item for item in pins['archives'] if item['platform']==target)
     ancestor=home
     for component in ('.educationperfected','browsers',pins['version']+'-'+target):
