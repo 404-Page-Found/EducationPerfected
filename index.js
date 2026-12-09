@@ -720,11 +720,11 @@ async function launchProgram({ onBrowserClosed = () => {}, onBrowserDisconnected
                         return text.toLowerCase() === want.toLowerCase() ? text : null;
                     }, DIR.login_button_text).catch(() => null);
                     if (label !== null) {
-                        for (const other of handles) if (other !== handle) await other.dispose().catch(() => { });
+                        await Promise.all(handles.filter(other => other !== handle).map(other => other.dispose().catch(() => { })));
                         return handle;
                     }
                 }
-                for (const handle of handles) await handle.dispose().catch(() => { });
+                await Promise.all(handles.map(handle => handle.dispose().catch(() => { })));
                 return null;
             };
 
