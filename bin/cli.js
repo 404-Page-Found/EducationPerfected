@@ -3,6 +3,28 @@ const readline = require('node:readline');
 const { launchProgram, promptCredentials } = require('../index');
 const { diagnostic } = require('../lib/diagnostics');
 
+// Handles a line typed while a reflection approval is pending. Returns 'continue', 'break' or null (not an approval line).
+async function handleApproval(request, line, command, { output, quit, print }) {
+    if (request.phase === 'text' && !['quit', 'exit', 'stop'].includes(command)) {
+        if (!require('../lib/reflection-handler').validReflectionText(line)) {
+            request.resolve(false);
+            output.write('Reflection text not supported; no input.\n');
+            return 'continue';
+        }
+        request.text = line;
+        request.phase = 'confirm';
+        output.write(`Reflection fill approval for ${request.approval.key}: ${JSON.stringify(line)}. Type yes to fill this response only. No Submit or self-grade will be clicked. Anything else cancels.\n`);
+        return 'continue';
+    }
+    if (request.phase) {
+        const approved = request.phase === 'confirm' && command === 'yes';
+        request.resolve(approved ? request.text : false);
+        output.write(approved ? 'Reflection fill approved for this question only.\n' : 'Reflection fill not approved; no input.\n');
+        if (command === 'quit' || command === 'exit') { await quit(); print(); return 'break'; }
+        return 'continue';
+    }
+    return null;
+}
 async function runCli({ input = process.stdin, output = process.stdout, launch = launchProgram, onBrowserClosed = () => {}, accuracy = {} } = {}) {
     output.write('Opening EducationPerfected. Finish sign-in in the browser.\n');
     let terminal = null, controls = null, pendingApproval = null, quitPromise = null;
@@ -50,28 +72,7 @@ async function runCli({ input = process.stdin, output = process.stdout, launch =
     process.on('SIGHUP', onSignal);
     print();
     try {
-        const handleApprovalLine = async (line, command) => {
-            const request = pendingApproval;
-            if (request.phase === 'text' && !['quit', 'exit', 'stop'].includes(command)) {
-                if (!require('../lib/reflection-handler').validReflectionText(line)) {
-                    request.resolve(false);
-                    output.write('Reflection text not supported; no input.\n');
-                    return 'continue';
-                }
-                request.text = line;
-                request.phase = 'confirm';
-                output.write(`Reflection fill approval for ${request.approval.key}: ${JSON.stringify(line)}. Type yes to fill this response only. No Submit or self-grade will be clicked. Anything else cancels.\n`);
-                return 'continue';
-            }
-            if (request.phase) {
-                const approved = request.phase === 'confirm' && command === 'yes';
-                request.resolve(approved ? request.text : false);
-                output.write(approved ? 'Reflection fill approved for this question only.\n' : 'Reflection fill not approved; no input.\n');
-                if (command === 'quit' || command === 'exit') { await quit(); print(); return 'break'; }
-                return 'continue';
-            }
-            return null;
-        };
+        const handleApprovalLine = (line, command) => handleApproval(pendingApproval, line, command, { output, quit, print });
         const inspectCommand = (label, inspect) => async () => output.write(label + ' ' + JSON.stringify(await inspect()) + '\n');
         const simpleCommands = {
             start: () => controls.start(),
@@ -112,23 +113,27 @@ async function runCli({ input = process.stdin, output = process.stdout, launch =
             output.write('Unknown command. Use start, stop, status, mode auto, mode semi, accuracy [on|off], delay, delay on, delay off, reports [on|off], refresh, inspect-self-mark, inspect-dash, inspect-components, inspect-assessment, watch-assessment or quit.\n');
             return 'continue';
         };
-        for await (const line of terminal) {
+        const INSPECT_COMMANDS = new Set(['inspect-self-mark', 'inspect-dash', 'inspect-components', 'inspect-assessment']);
+        // Returns 'break' when the session should stop reading input.
+        const processLine = async line => {
             const command = line.trim();
             if (pendingApproval) {
                 const handled = await handleApprovalLine(line, command);
-                if (handled === 'break') break;
-                if (handled) continue;
+                if (handled) return handled;
             }
             try {
                 const action = await dispatch(command);
-                if (action === 'break') break;
-                if (action === 'continue') continue;
+                if (action === 'break' || action === 'continue') return action;
                 print();
             } catch {
-                output.write(command === 'inspect-self-mark' || command === 'inspect-dash' || command === 'inspect-components' || command === 'inspect-assessment'
+                output.write(INSPECT_COMMANDS.has(command)
                     ? 'Inspection unavailable. Stop answering and wait for pending controls before read-only inspection.\n'
                     : 'Command failed. Stop the run before mode or word-list changes; inspect the browser if a control failed.\n');
             }
+            return undefined;
+        };
+        for await (const line of terminal) {
+            if (await processLine(line) === 'break') break;
         }
     } finally {
         try { await quit(); } finally {
