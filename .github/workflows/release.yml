@@ -34,6 +34,14 @@ on:
 # notes) on dispatch; it
 # never publishes a release, never moves a tag and never replaces or removes
 # assets. Reviewing or editing the generated notes and publishing stay manual.
+# Version bump: dispatching with a tag whose version is not yet in package.json
+# bumps every versioned file first (package.json, package-lock.json,
+# npm/educationperfected/package.json and the version references in index.js,
+# installer/install.ps1, release/downloadable-beta-policy.md and
+# scripts/beta-candidate-test.js) and prepends a CHANGELOG entry, commits the
+# bump through the GitHub API as 404-Page-Found, and tags the bump commit, so
+# no separate version PR is required. A tag pushed by hand still must match
+# package.json at its own commit; an existing tag is never moved.
 # npm publication is the last job and runs ONLY when the release is published
 # (never for a draft) and only after the release files are in place: the npm
 # package's postinstall downloads the platform binary from the release, so the
@@ -75,6 +83,14 @@ jobs:
       label: ${{ steps.plan.outputs.label }}
       draft: ${{ steps.plan.outputs.draft }}
     steps:
+      # The version bump edits and reads the versioned files; it commits the
+      # result through the API, so the checkout needs no credentials.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.23.4
       - name: Resolve the release and its commit
         id: plan
         env:
@@ -89,10 +105,6 @@ jobs:
           # Dispatch resolves the selected branch's commit once at run start; main moving later does not retarget this run.
           if [ "$EVENT" = workflow_dispatch ]; then
             sha=$GITHUB_SHA
-            # Refuse a mistyped version before anything is created, so a bad
-            # tag never leaves a stray tag on the commit.
-            pkgv=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq '.content' | base64 -d | jq -r .version)
-            [ "$pkgv" = "$version" ] || { echo "package.json at $sha is version $pkgv, not $version"; exit 1; }
             # Keep the branch name on the draft release for release-event checks.
             reltarget=$GITHUB_REF_NAME
           fi
@@ -112,6 +124,16 @@ jobs:
             sha=$tagsha
           elif grep -q 'Not Found' ref-error.txt; then
             [ "$EVENT" = workflow_dispatch ] || { echo "Tag $TAG does not exist and a release event cannot create it."; exit 1; }
+            # Version bump from the dispatch tag: scripts/version-bump.js updates
+            # every versioned file and commits the bump through the GitHub API;
+            # the tag then names the bump commit. It prints the input sha
+            # unchanged when package.json already names the tag's version, so a
+            # pre-bumped branch needs no extra commit.
+            sha=$(node scripts/version-bump.js "$TAG" "$sha")
+            if [ "$sha" != "$GITHUB_SHA" ]; then
+              reltarget=$sha
+              echo "Bumped the versioned files to $version at $sha."
+            fi
             gh api "$gitapi/refs" -f ref="refs/tags/$TAG" -f sha="$sha" > /dev/null
             echo "Created tag $TAG at $sha."
           else
