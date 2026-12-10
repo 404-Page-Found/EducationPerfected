@@ -17,7 +17,8 @@ fs.writeFileSync(path.join(root,'CHANGELOG.md'),'# Changelog\n\n## v2026.12.7\n\
 
 const {changed,old}=bumpFiles(root,'2026.12.10','v2026.12.7','o/r');
 assert.equal(old,'2026.12.7');
-assert.deepEqual([...changed].sort(),['CHANGELOG.md','index.js','installer/install.ps1','npm/educationperfected/package.json','package-lock.json','package.json','release/downloadable-beta-policy.md','scripts/beta-candidate-test.js'].sort(),'every versioned file is bumped together');
+const byName=(a,b)=>a.localeCompare(b);
+assert.deepEqual([...changed].sort(byName),['CHANGELOG.md','index.js','installer/install.ps1','npm/educationperfected/package.json','package-lock.json','package.json','release/downloadable-beta-policy.md','scripts/beta-candidate-test.js'].sort(byName),'every versioned file is bumped together');
 for(const rel of changed){
   const text=fs.readFileSync(path.join(root,rel),'utf8');
   assert.ok(text.includes('2026.12.10'),rel);

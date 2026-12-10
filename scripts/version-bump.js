@@ -25,7 +25,7 @@ function bumpFiles(root,version,prevTag,repo){
     const file=path.join(root,rel);
     const data=JSON.parse(fs.readFileSync(file,'utf8'));
     data.version=version;
-    if(data.packages&&data.packages[''])data.packages[''].version=version;
+    if(data.packages?.[''])data.packages[''].version=version;
     fs.writeFileSync(file,JSON.stringify(data,null,2)+'\n');
     changed.push(rel);
   };
@@ -59,11 +59,10 @@ async function api(repo,token,method,route,body){
 }
 
 async function commitBump(root,repo,token,base,message,files){
-  const tree=[];
-  for(const rel of files){
+  const tree=await Promise.all(files.map(async rel=>{
     const blob=await api(repo,token,'POST','/git/blobs',{content:fs.readFileSync(path.join(root,rel)).toString('base64'),encoding:'base64'});
-    tree.push({path:rel,mode:'100644',type:'blob',sha:blob.sha});
-  }
+    return {path:rel,mode:'100644',type:'blob',sha:blob.sha};
+  }));
   const baseCommit=await api(repo,token,'GET',`/git/commits/${base}`);
   const newTree=await api(repo,token,'POST','/git/trees',{base_tree:baseCommit.tree.sha,tree});
   const commit=await api(repo,token,'POST','/git/commits',{message,tree:newTree.sha,parents:[base],author:AUTHOR});
@@ -94,7 +93,10 @@ async function main(){
   const prev=await latestTag(repo,token);
   const {changed,old}=bumpFiles(root,version,prev,repo);
   if(!changed.length){console.log(base);return;}
+  // Only log values whose shape is verified; the API response is untrusted data.
+  if(!/^\d+\.\d+\.\d+$/.test(old))throw new Error('package.json version is not a version');
   const sha=await commitBump(root,repo,token,base,`Bump version to v${version}`,changed);
+  if(!/^[0-9a-f]{40}$/.test(sha))throw new Error('the API returned no commit SHA');
   console.error(`Bumped ${old} -> ${version} in ${changed.length} files; commit ${sha}`);
   console.log(sha);
 }
