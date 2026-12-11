@@ -16,6 +16,7 @@ const CHANNELS = {
     reflectionRespond: 'ep:reflection-respond',
     checkUpdate: 'ep:check-update',
     applyUpdate: 'ep:apply-update',
+    openDisclaimer: 'ep:open-disclaimer',
 };
 const EVENTS = {
     state: 'ep:state',
@@ -38,6 +39,7 @@ contextBridge.exposeInMainWorld('educationPerfected', {
     respondReflection: (id, text) => invoke(CHANNELS.reflectionRespond, id, text),
     checkUpdate: () => invoke(CHANNELS.checkUpdate),
     applyUpdate: () => invoke(CHANNELS.applyUpdate),
+    openDisclaimer: () => invoke(CHANNELS.openDisclaimer),
     onState: listen(EVENTS.state),
     onReflectionRequest: listen(EVENTS.reflectionRequest),
     onReflectionSettled: listen(EVENTS.reflectionSettled),

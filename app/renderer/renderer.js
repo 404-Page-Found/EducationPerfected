@@ -273,11 +273,15 @@ function showMessage(text, isError) {
     el.classList.toggle('error', Boolean(isError));
     // #action-message hides with the collapsed pane, so rail action failures
     // also surface as a small alert icon whose tooltip carries the message.
+    showRailAlert(text && isError ? text : '');
+}
+
+// The rail stays visible on the loading, setup and failed screens too.
+function showRailAlert(text) {
     const railMessage = $('rail-message');
-    const showInRail = Boolean(text && isError);
-    railMessage.hidden = !showInRail;
-    railMessage.title = showInRail ? text : '';
-    $('rail-message-text').textContent = showInRail ? text : '';
+    railMessage.hidden = !text;
+    railMessage.title = text || '';
+    $('rail-message-text').textContent = text || '';
 }
 
 // --- Actions ---
@@ -385,6 +389,18 @@ $('forget-login').addEventListener('click', async () => {
     try { await api.forgetLogin(); render(latest); }
     catch (error) { showMessage(String(error?.message ? error.message : error), true); }
 });
+
+for (const id of ['open-disclaimer', 'settings-open-disclaimer']) {
+    $(id).addEventListener('click', async () => {
+        try { await api.openDisclaimer(); $('disclaimer-error').hidden = true; }
+        catch (error) {
+            // The footer is outside every screen, so this shows in loading, setup and failed states too.
+            const errorBox = $('disclaimer-error');
+            errorBox.textContent = String(error?.message ? error.message : error);
+            errorBox.hidden = false;
+        }
+    });
+}
 
 // --- Reflection dialog ---
 api.onReflectionRequest(request => {
