@@ -1,5 +1,12 @@
 # Changelog
 
+## v2026.12.13
+
+Full PR list: [v2026.12.7...v2026.12.13](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.12.7...v2026.12.13).
+
+- SonarCloud backlog cleanup: eight batches of code-quality fixes across the CLI, desktop app, packaging and test scripts (#466, #467, #468, #469, #471, #472, #473, #474, #475) - rule fixes, reader complexity refactors, optional chaining, mechanical JS and Python idioms, shell and template literal cleanup, dead code removal and parallel handle disposal. No behavior change intended.
+- Landing page screenshot replaced with the new capture (#465, #470, #476).
+
 ## v2026.12.7
 
 Full PR list: [v2026.12.6...v2026.12.7](https://github.com/404-Page-Found/EducationPerfected/compare/v2026.12.6...v2026.12.7).
