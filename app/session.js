@@ -269,6 +269,7 @@ function createAppSession({
                     pid,
                     stagingParent: tmpDir,
                     receipt: receiptFile(),
+                    installDir: path.dirname(info.cliExecutable),
                     fetchImpl,
                     // The browser session closes only once the download verified
                     // and a real handoff is next, so a failed verification or a

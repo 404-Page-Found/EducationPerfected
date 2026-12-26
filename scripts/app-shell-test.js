@@ -36,7 +36,9 @@ function fakeElectron() {
     const handlers = new Map();
     const listeners = new Map();
     const windows = [];
+    const opened = [];
     const electron = {
+        shell: { openExternal: url => { opened.push(url); return Promise.resolve(); } },
         app: {
             quit: () => { listeners.set('quit-called', true); },
             on: (name, fn) => listeners.set(name, fn),
@@ -59,12 +61,63 @@ function fakeElectron() {
             _handlers: handlers,
         },
     };
-    return { electron, handlers, listeners, windows };
+    return { electron, handlers, listeners, windows, opened };
 }
+
+// Flags any remote target the renderer could load or navigate to. The check is
+// fail-closed: every tag and every style/script element is scanned whole, after
+// decoding the character and CSS escapes a browser would resolve, so any URL-like
+// token there counts. Text outside tags is not loaded, so a plain-text disclaimer
+// link is allowed. A '<' that does not open a complete tag also fails the check.
+const NAMED_REFERENCES = { tab: '\t', newline: '\n', colon: ':', sol: '/' };
+const toCharacter = codePoint => (codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : '\ufffd');
+
+function decodeReferences(value) {
+    return value
+        .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => toCharacter(parseInt(hex, 16)))
+        .replace(/&#(\d+);?/g, (_, dec) => toCharacter(Number(dec)))
+        .replace(/&(tab|newline|colon|sol);?/gi, (_, name) => NAMED_REFERENCES[name.toLowerCase()]);
+}
+
+function looksRemote(text) {
+    const decoded = decodeReferences(text);
+    // CSS escapes such as \2f are a second reading; backslashes are read as slashes in both.
+    const cssDecoded = decoded.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => toCharacter(parseInt(hex, 16)));
+    return [decoded, cssDecoded].some(value => /(?:https?|wss?|ftp):|\/\//i.test(value.replace(/[\u0000-\u0020\u007f]/g, '').replace(/\\/g, '/')));
+}
+
+function hasRemoteTarget(markup) {
+    // Single pass over the markup: nothing is stripped out first, so no later
+    // text can be re-joined into a tag. Quote-aware, so a '>' inside an attribute
+    // value does not end the tag early.
+    const TAG = /<[a-zA-Z!/?](?:[^>"']|"[^"]*"|'[^']*')*>/y;
+    let index = 0;
+    while (index < markup.length) {
+        const start = markup.indexOf('<', index);
+        if (start === -1) return false;
+        TAG.lastIndex = start;
+        const match = TAG.exec(markup);
+        if (!match) return true; // a '<' that does not open a complete tag
+        const tag = match[0];
+        if (looksRemote(tag)) return true;
+        index = start + tag.length;
+        const raw = /^<(style|script)\b/i.exec(tag);
+        if (raw) {
+            // Raw text runs to its closing tag, or to the end of the markup when unterminated.
+            const close = new RegExp(`</${raw[1]}\\s*>`, 'gi');
+            close.lastIndex = index;
+            const end = close.exec(markup);
+            if (looksRemote(markup.slice(index, end ? end.index : markup.length))) return true;
+            index = end ? end.index + end[0].length : markup.length;
+        }
+    }
+    return false;
+}
+
 
 async function main() {
     const { createElectronApp, IPC } = require('../app/main');
-    const { electron, handlers, listeners, windows } = fakeElectron();
+    const { electron, handlers, listeners, windows, opened } = fakeElectron();
     const session = fakeSession();
     createElectronApp({ electron, session }).start();
 
@@ -82,7 +135,7 @@ async function main() {
         [IPC.applyUpdate, 'applyUpdate', []],
     ];
     const byName = (a, b) => String(a).localeCompare(String(b));
-    assert.deepEqual([...handlers.keys()].sort(byName), expected.map(([channel]) => channel).sort(byName));
+    assert.deepEqual([...handlers.keys()].sort(byName), [...expected.map(([channel]) => channel), IPC.openDisclaimer].sort(byName));
     await new Promise(resolve => setImmediate(resolve)); // let start()'s setup probe land
     session.calls.length = 0;
     for (const [channel, , args] of expected) await handlers.get(channel)({}, ...args);
@@ -91,6 +144,8 @@ async function main() {
         if (method === 'saveLogin') return ['saveLogin', { email: args[0], password: args[1] }];
         return [method, ...args];
     }));
+    await handlers.get(IPC.openDisclaimer)({});
+    assert.deepEqual(opened, ['https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md']);
     console.log('ok ipc channel mapping');
 
     // The window is sandboxed, isolated and loads only the bundled renderer.
@@ -172,7 +227,7 @@ async function main() {
     assert.deepEqual(Object.keys(api).sort(byName), [
         'action', 'applyUpdate', 'checkUpdate', 'completeWizard', 'forgetLogin', 'getState',
         'onMaintenanceProgress', 'onReflectionRequest', 'onReflectionSettled', 'onState',
-        'refreshSetup', 'respondReflection', 'saveLogin', 'startSession',
+        'openDisclaimer', 'refreshSetup', 'respondReflection', 'saveLogin', 'startSession',
     ].sort(byName));
     await api.action('start', undefined);
     await api.saveLogin('a@b.c', 'pw');
@@ -191,7 +246,32 @@ async function main() {
     assert.doesNotMatch(html, /http-equiv="Content-Security-Policy"/);
     assert.match(RENDERER_CSP, /^default-src 'self'; script-src 'self'; /);
     assert.doesNotMatch(RENDERER_CSP.split('; ').find(d => d.startsWith('script-src')), /unsafe/);
-    assert.doesNotMatch(html, /https?:\/\//);
+    assert.equal(hasRemoteTarget(html), false);
+    assert.equal(hasRemoteTarget('<img src=//evil.example/x.png>'), true);
+    assert.equal(hasRemoteTarget('<img src="https&#x3a;//evil.example">'), true);
+    assert.equal(hasRemoteTarget('<img src=" https://evil.example">'), true);
+    assert.equal(hasRemoteTarget('<a href="&Tab;https://example.com">'), true);
+    assert.equal(hasRemoteTarget('<img src="\\\\evil.example/x.png">'), true);
+    assert.equal(hasRemoteTarget('<img srcset="local.png 1x, https://evil.example 2x">'), true);
+    assert.equal(hasRemoteTarget('<img srcset="a\'b.png 1x, https://example.com/b.png 2x">'), true);
+    assert.equal(hasRemoteTarget('<img srcset=a.png 1x, https://evil.example 2x>'), true);
+    assert.equal(hasRemoteTarget('<meta http-equiv="refresh" content="0; URL=https://example.com">'), true);
+    assert.equal(hasRemoteTarget('<meta http-equiv="refresh" content="0; url=local.html">'), false);
+    assert.equal(hasRemoteTarget('<div style="background:url( \'https://evil.example/a.png\' )">'), true);
+    assert.equal(hasRemoteTarget('<div style="background:u&#114;l(https://example.com/x.png)">'), true);
+    assert.equal(hasRemoteTarget('<style>@import url("//evil.example/a.css");</style>'), true);
+    assert.equal(hasRemoteTarget('<script src="https://evil.example/x.js"></script>'), true);
+    assert.equal(hasRemoteTarget('<script>fetch("https://evil.example/x")'), true); // unterminated raw text stays scanned
+    assert.equal(hasRemoteTarget('<style>p{color:red}'), false);
+    assert.equal(hasRemoteTarget('<img src="icon.png" srcset="a.png 1x, b.png 2x">'), false);
+    assert.equal(hasRemoteTarget('<img srcset="icons//a.png 1x, icons/b.png 2x">'), true); // any // in a tag fails closed
+    assert.equal(hasRemoteTarget('<a ping="icons/a.png https://evil.example/t">'), true);
+    assert.equal(hasRemoteTarget('<a ping="a.html b.html">'), false);
+    assert.equal(hasRemoteTarget('<img alt="x>" src="https://evil.example/x.png">'), true);
+    assert.equal(hasRemoteTarget('<img alt="&#99999999;" src="local.png">'), false);
+    assert.equal(hasRemoteTarget('<p>a < b</p>'), true); // unparseable markup fails closed
+    assert.equal(hasRemoteTarget('<p>Full text: https://github.com/404-Page-Found/EducationPerfected/blob/main/docs/disclaimer.md</p>'), false);
+    assert.doesNotMatch(RENDERER_CSP, /https?:/);
     console.log('ok renderer sources and CSP');
 
     console.log('Desktop app shell wiring contract passed.');

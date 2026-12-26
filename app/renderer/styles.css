@@ -101,6 +101,8 @@ main.collapsed #rail { display: flex; flex-direction: column; align-items: cente
 .rail-start:hover { background: var(--accent-hover); }
 #rail-message { color: var(--error); display: flex; }
 #rail-message[hidden] { display: none; }
+#disclaimer-error { color: var(--error); }
+#disclaimer-error[hidden] { display: none; }
 #rail-message svg { width: 16px; height: 16px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .rail-spacer { flex: 1; }

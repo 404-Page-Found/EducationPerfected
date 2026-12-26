@@ -81,6 +81,18 @@ jobs:
           $iss = Join-Path $root 'installer\windows-setup.iss'
           & $iscc "/DAppVersion=0.0.0" "/DSourceExe=$src" "/DAppPayload=$payload" "/DOutputDir=$stub" $iss | Out-Host
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prove an unaccepted silent install is refused
+        shell: pwsh
+        run: |
+          $refusedDir = Join-Path $env:LOCALAPPDATA 'Programs\EducationPerfected Refused Proof'
+          Remove-Item $refusedDir -Recurse -Force -ErrorAction SilentlyContinue
+          $setup = 'build\uninstall-proof\educationperfected-windows-x64-setup.exe'
+          & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="addtopath" "/DIR=$refusedDir" "/LOG=$env:TEMP\ep-proof-refused.log" | Out-Host
+          if ($LASTEXITCODE -eq 0) { throw 'unaccepted silent install was not refused' }
+          if (Test-Path (Join-Path $refusedDir 'unins000.exe')) { throw 'refused install still created files' }
+          # The refusal exit code is expected; end the step successfully so the
+          # later proofs run instead of failing on the native $LASTEXITCODE.
+          exit 0
       - name: Install silently into a non-ASCII directory with the PATH task
         shell: pwsh
         run: |
@@ -89,6 +101,10 @@ jobs:
           # guards against are all exercised through it.
           $dir = Join-Path $env:LOCALAPPDATA 'Programs\EducätionPerfected Proof'
           Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          # Silent runs never write the acceptance record (only the interactive
+          # page does), so the fixture seeds it the way an accepted install has it.
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Set-Content -Path (Join-Path $dir 'disclaimer-accepted.txt') -Value 'Disclaimer accepted (uninstall proof fixture).' -Encoding ascii
           $setup = 'build\uninstall-proof\educationperfected-windows-x64-setup.exe'
           & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS="addtopath" "/DIR=$dir" "/LOG=$env:TEMP\ep-proof-install.log" | Out-Host
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
