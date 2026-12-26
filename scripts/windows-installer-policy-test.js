@@ -30,7 +30,17 @@ assert.ok(!iss.includes('ChangesUninstall'),'not a valid Inno directive; ISCC ab
 assert.ok(!iss.includes('StringChange'),'PATH removal matches whole ;-delimited entries, never substrings');
 assert.ok(iss.includes('WizardIsTaskSelected'),'task check uses the wizard-context function');
 assert.ok(iss.includes(String.raw`Type: files; Name: "{app}\educationperfected-install.json"`),'the Inno uninstaller removes the install record');
-assert.ok(iss.split('[UninstallDelete]')[1].split(/^\[/m)[0].includes('Type: filesandordirs; Name: "{app}"'),'the uninstaller removes the install folder even when a silent install pre-created it');
+const uninstallDelete = iss.split('[UninstallDelete]')[1].split(/^\[/m)[0];
+const installRootDeleteTypes = uninstallDelete.split(/\r?\n/)
+  .filter(line => line.trim() && !line.trimStart().startsWith(';'))
+  .map(line => new Map(line.split(';').map(parameter => {
+    const [key, ...value] = parameter.split(':');
+    return [key.trim().toLowerCase(), value.join(':').trim().toLowerCase()];
+  })))
+  .filter(rule => rule.get('name') === '"{app}"')
+  .map(rule => rule.get('type'));
+assert.ok(installRootDeleteTypes.includes('dirifempty'), 'the uninstaller removes the install folder only when it is empty');
+assert.ok(!installRootDeleteTypes.includes('filesandordirs'), 'the uninstaller must not recursively delete the install folder');
 assert.ok(!iss.includes('RegWriteStringValue'),'PATH writes must preserve REG_EXPAND_SZ');
 assert.ok(iss.includes('RegWriteExpandStringValue'),'PATH writes use RegWriteExpandStringValue');
 const icons = iss.split('[Icons]')[1].split('[')[0];
