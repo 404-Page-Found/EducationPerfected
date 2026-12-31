@@ -11,7 +11,7 @@ for(const required of [
  '-f tag_name="$TAG" -f target_commitish="$reltarget" -f name="$TAG" -F body=@notes.md -F draft=true','releases/generate-notes','Created draft release',
  'release-bundle-v',
  'sha256sum -c SHA256SUMS','20 payloads + SHA256SUMS','%{redirect_url}',
- 'gh release upload "$TAG" -R "$GITHUB_REPOSITORY" -- *','Publication stays manual',
+ 'gh release upload "$TAG" -R "$GITHUB_REPOSITORY" -- *','the publish job publishes it next',
  'already has $assets assets; remove them manually to re-attach',
  'gained $assets assets since the run started; refusing to attach','leaving it untouched',
  // The release's own commit drives the build; a branch target is resolved once, never followed.
@@ -24,9 +24,15 @@ for(const required of [
  // The Windows installer embeds the desktop app payload.
  '/DAppPayload=$payload',"Join-Path $out 'app-payload'",
  'attach=true','label=$version-validation.1','draft=$draft',
+ // Publishing is the default: a publish job flips the release live only after
+ // the attach job verified every file, refuses a release that is missing any
+ // of the 21 verified files, and leaves an already published one as it is.
+ 'publish:','-F draft=false','expected the 21 verified files','already published with $assets assets',
+ 'Expected 21 assets on $TAG after the upload',
  // npm publication: last job, live releases only, byte-verified tarball,
  // double-publish safe, explicit credentials, recoverable on failure.
  'npm-publish:','id-token: write','NPM_TOKEN','--provenance','--access public',
+ 'needs: [plan, bundle, attach, publish]',
  'gh release download "$TAG" -R "$GITHUB_REPOSITORY"','already on the registry; skipping publish',
  'Re-run failed jobs','--ignore-scripts npm@12.2.2','vars.NPM_TRUSTED_PUBLISHING',
 ])assert.ok(source.includes(required),required);
@@ -49,5 +55,7 @@ for(const define of ['/DAppVersion=$version','/DSourceExe=$src','/DAppPayload=$p
 for(const derivation of ['$root = (Get-Location).Path',String.raw`Join-Path $root 'installer\windows-setup.iss'`,"$out = Join-Path $root","$src = Join-Path $out","$payload = Join-Path $out"])assert.ok(isccStep.includes(derivation),'ISCC paths derive from the checkout root, never repo-relative: '+derivation);
 assert.doesNotMatch(isccStep,/\/D(SourceExe|AppPayload)=build\\/,'no repo-root-relative /D paths');
 assert.ok(source.indexOf('node scripts/beta-candidate.js build-downloadable')<source.indexOf('- name: Build the per-user Windows installer'),'the candidate build lays down app-payload before the installer compiles against it');
+assert.ok(source.indexOf('gh release upload "$TAG" -R "$GITHUB_REPOSITORY" -- *')<source.indexOf('-F draft=false'),'the release is published only after its files are attached');
+assert.ok(source.indexOf('-F draft=false')<source.indexOf('  npm-publish:'),'npm publication follows the release going live');
 assert.ok(require('../package.json').scripts['test:phase3'].includes('release-workflow-policy-test.js'),'wired into test:phase3');
-console.log('Release workflow: one button resolves the release commit, creates the tag and the draft release with GitHub-generated notes when missing, builds and validates from that commit, attaches only to zero-asset releases, refuses any release that has assets; never moves a tag or publishes. npm-publish then puts the byte-verified tarball on the registry once the release is live, skipping versions already published.');
+console.log('Release workflow: one button resolves the release commit, creates the tag and the release with GitHub-generated notes when missing, builds and validates from that commit, attaches only to zero-asset releases, refuses any release that has assets, and publishes the release once its files are attached; never moves a tag. npm-publish then puts the byte-verified tarball on the registry once the release is live, skipping versions already published.');
