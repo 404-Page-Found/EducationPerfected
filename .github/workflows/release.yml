@@ -9,40 +9,39 @@ on:
   release:
     types: [published]
 
-# One button from a version tag to a verified, attached draft release. The
-# commit is resolved once, at run start, from the selected branch; main may
-# move freely afterwards without changing this run's build.
+# One button from a version tag to a published, verified release. The commit
+# is resolved once, at run start, from the selected branch; main may move
+# freely afterwards without changing this run's build.
 #  - workflow_dispatch (primary): the owner runs this workflow with the
-#    release tag. The run creates the tag and a draft release with
-#    GitHub-generated notes when they do not exist yet, so no draft has to
-#    be saved by hand. An
-#    existing tag must name this run's commit and is never moved. The
-#    verified files are attached to the draft and it STAYS a draft for
-#    manual review and publication. A zero-asset PUBLISHED release is also
-#    accepted, so a failed publish-first run can be retried without deleting
-#    the release. Any release that already has assets is refused: remove
-#    them manually to re-attach.
-#  - release:published (fallback): if the owner publishes a release
-#    directly, the same pipeline attaches the verified files automatically -
-#    but only when the release has zero assets, so this never replaces
-#    anything.
+#    release tag. The run creates the tag and a release with GitHub-generated
+#    notes when they do not exist yet, builds and validates every native
+#    candidate, attaches the verified files, and then PUBLISHES the release.
+#    Publishing is the default: no manual step is part of the path. An
+#    existing tag must name this run's commit and is never moved. The release
+#    is created as a draft and the publish job flips it live only after the
+#    attach job verified and uploaded every file, so a published release is
+#    never visible without its installers. A zero-asset PUBLISHED release is
+#    also accepted, so a failed publish-first run can be retried without
+#    deleting the release. Any release that already has assets is refused:
+#    remove them manually to re-attach.
+#  - release:published (fallback): if the owner publishes a release by hand,
+#    the same pipeline attaches the verified files automatically - but only
+#    when the release has zero assets, so this never replaces anything - and
+#    npm publication runs for a release whose files are already in place.
 # Either path builds the five native candidates from that commit with every
 # validation lane, assembles the bundle byte-identical to the validated
 # candidates, and attaches it. The attached files are always the exact bytes
 # validated in this run, never a rebuild of other bytes.
-# This workflow creates the tag and the draft release (with GitHub-generated
-# notes) on dispatch; it
-# never publishes a release, never moves a tag and never replaces or removes
-# assets. Reviewing or editing the generated notes and publishing stay manual.
-# npm publication is the last job and runs ONLY when the release is published
-# (never for a draft) and only after the release files are in place: the npm
-# package's postinstall downloads the platform binary from the release, so the
-# registry package must not go live before the release does. Draft-first runs
-# skip it; publishing the draft fires release:published, whose run leaves the
-# attached files untouched and runs it. The tarball is downloaded back from
-# the release and re-verified against the release's SHA256SUMS, so the
-# registry receives the exact bytes that were validated and attached. A
-# version already on the registry is skipped, so re-runs are safe.
+# This workflow creates the tag and the release (with GitHub-generated notes)
+# on dispatch and publishes that release at the end of the run; it never moves
+# a tag and never replaces or removes assets.
+# npm publication is the last job and runs ONLY once the release is live and
+# its files are attached: the npm package's postinstall downloads the platform
+# binary from the release, so the registry package must not go live before the
+# release does. The tarball is downloaded back from the release and re-verified
+# against the release's SHA256SUMS, so the registry receives the exact bytes
+# that were validated and attached. A version already on the registry is
+# skipped, so re-runs are safe.
 # Credentials: the NPM_TOKEN secret when set; otherwise OIDC trusted
 # publishing (npm CLI >= 11.5.1 auto-detects it), which is used only when the
 # NPM_TRUSTED_PUBLISHING repository variable is true - set it after trusted
@@ -63,8 +62,8 @@ jobs:
     permissions:
       actions: read
       # write, not read: draft releases are visible only with push access,
-      # and dispatch creates the tag and the draft release. Nothing is
-      # published.
+      # and dispatch creates the tag and the release. The publish job later
+      # publishes that release, once the files are attached.
       contents: write
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -134,11 +133,16 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f target_commitish="$reltarget" -f name="$TAG" -F body=@notes.md -F draft=true > /dev/null
             gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
             jq -s --arg t "$TAG" 'add | [.[] | select(.tag_name == $t)] | first' releases.json > release.json
-            echo "Created draft release $TAG at $sha with GitHub-generated notes; attach and publication stay manual."
+            echo "Created draft release $TAG at $sha with GitHub-generated notes; the run attaches the verified files and then publishes it."
           fi
           draft=$(jq -r .draft release.json)
-          echo "draft=$draft" >> "$GITHUB_OUTPUT"
           assets=$(jq '.assets | length' release.json)
+          # Set on every path: a release:published event whose release already
+          # has its files still needs the version and the release's live state,
+          # because npm publication runs for it.
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
           if [ "$assets" -ne 0 ]; then
             if [ "$EVENT" = workflow_dispatch ]; then
               echo "Release $TAG already has $assets assets; remove them manually to re-attach."; exit 1
@@ -151,8 +155,6 @@ jobs:
           # No staged-bundle shortcut: this run always builds and validates from $sha.
           # The internal build label names the build, not a published version.
           echo "attach=true" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "label=$version-validation.1" >> "$GITHUB_OUTPUT"
   candidates:
     needs: plan
@@ -489,17 +491,52 @@ jobs:
           # No checkout in this job: gh release needs the repository named.
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" -- *
           count=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
-          echo "Attached $count assets to $TAG. Publication stays manual; this workflow only attaches files."
+          [ "$count" -eq 21 ] || { echo "Expected 21 assets on $TAG after the upload, found $count."; exit 1; }
+          echo "Attached $count assets to $TAG; the publish job publishes it next."
+  publish:
+    needs: [plan, attach]
+    permissions:
+      contents: write
+    # Publishing is the default. The release goes live only here, after the
+    # attach job verified and uploaded every file, so a published release never
+    # lacks its installers. A release the owner already published stays as it
+    # is; this job then only confirms it.
+    if: ${{ needs.plan.outputs.attach == 'true' && needs.attach.result == 'success' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          # Drafts are invisible to the by-tag endpoint: list and match, as the
+          # plan job does.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate > releases.json
+          release=$(jq -s --arg t "$TAG" 'add | [.[] | select(.tag_name == $t)] | first' releases.json)
+          id=$(echo "$release" | jq -r .id)
+          [ "$id" != null ] || { echo "No release named $TAG."; exit 1; }
+          assets=$(echo "$release" | jq '.assets | length')
+          # The bundle is 20 payloads plus SHA256SUMS. Anything less means a
+          # partial upload; publishing it would put an incomplete release live.
+          [ "$assets" -eq 21 ] || { echo "Release $TAG has $assets assets; expected the 21 verified files; refusing to publish it."; exit 1; }
+          if [ "$(echo "$release" | jq -r .draft)" != true ]; then
+            echo "Release $TAG is already published with $assets assets; nothing to do."
+            exit 0
+          fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false > /dev/null
+          echo "Published $TAG with $assets assets."
   npm-publish:
-    needs: [plan, bundle, attach]
+    needs: [plan, bundle, attach, publish]
     permissions:
       contents: read
       id-token: write
-    # Runs after the files are attached to a LIVE release (attach == true, or a
-    # release:published event where the release already has its files). Draft
-    # releases skip it; publishing the draft fires release:published and it
-    # runs there. See the header for the ordering rationale and recovery.
-    if: ${{ !cancelled() && contains(fromJSON('["success","skipped"]'), needs.bundle.result) && contains(fromJSON('["success","skipped"]'), needs.attach.result) && needs.plan.outputs.draft == 'false' && (needs.plan.outputs.attach == 'true' || github.event_name == 'release') }}
+    # Runs once the release is LIVE and its files are attached: either this
+    # run's publish job published it, or a release:published event found a
+    # release that already has its files. See the header for the ordering
+    # rationale and recovery.
+    if: ${{ !cancelled() && contains(fromJSON('["success","skipped"]'), needs.bundle.result) && contains(fromJSON('["success","skipped"]'), needs.attach.result) && (needs.publish.result == 'success' || (github.event_name == 'release' && needs.plan.outputs.draft == 'false')) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     env:
